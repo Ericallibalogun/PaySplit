@@ -1,0 +1,2 @@
+// Brevo transactional email
+export {};

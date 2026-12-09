@@ -1,0 +1,12 @@
+name: Payout sweep
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsS -X POST "${{ secrets.APP_URL }}/api/jobs/sweep" \
+            -H "Authorization: Bearer ${{ secrets.SWEEP_SECRET }}"
