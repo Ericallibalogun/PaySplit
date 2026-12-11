@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+
+// Figma has one Profile & Setting page; old sub-routes jump to its section.
 export default function Page() {
-  return <h1>Virtual account</h1>;
+  redirect("/settings#account");
 }

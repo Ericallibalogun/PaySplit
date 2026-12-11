@@ -3,7 +3,7 @@
 Splits incoming salary automatically into savings wallets and beneficiaries, on every pay cycle.
 Built for the Talent Nation Full Stack Engineer assessment.
 
-> Status: project skeleton. Setup, run instructions and approach overview will be filled in as features land.
+> Status: web UI built from the Figma "Web App design" page, running on mock data. Backend (Supabase, Paystack, Dojah) is next.
 
 ## Stack
 
@@ -46,3 +46,31 @@ cp .env.example .env.local   # fill in sandbox keys
 npm install
 npm run dev
 ```
+
+## UI status (mock data)
+
+Every screen reads through `src/server/data.ts` and writes through the server actions in
+`src/features/<domain>/actions.ts`. Today those use the fixtures in `src/server/mock/fixtures.ts`;
+the backend swaps the function bodies without touching components.
+
+Preview other states by adding `?demo=` to a page URL:
+
+| Value | What you see |
+| --- | --- |
+| `empty` | Signed-up and verified user with no wallets, rules or transactions |
+| `new` | Brand-new user (no KYC, no salary account) |
+| `error` | Data load fails, shows the error boundary |
+
+Demo inputs that trigger error states: sign in with password `wrong`; OTP `000000`;
+BVN, NIN or account numbers starting `000`; sign up with an email starting `taken`.
+
+Design decisions where Figma was unclear (see the design review doc):
+- Web nav says **Destination** and the page is **Destinations** (Figma dashboard, transactions and settings frames; only the KYC frames say "My Wallet"). Route is `/destination`.
+- Sign-up asks for a password (Figma had none, but sign-in needs one).
+- Create Wallet / Add Beneficiary modals have **Save** and **Create Rule** (saves, then opens the Create Split Rule modal with that destination picked). Success messages are specific to what was created.
+- Split rules are created and edited in a modal on `/split-rules` (`?new=1`, `?wallet=<id>`, `?beneficiary=<id>` open it). `/split-rules/new` and `/split-rules/<id>` still work as full pages.
+- Transaction rows open the Transaction Details side sheet; `/transactions/<id>` is the full page and Export goes to the printable receipt.
+- Profile & Setting is one page as in Figma; `/settings/notifications`, `/settings/security` and `/settings/virtual-account` redirect to its sections. Notification toggles are per channel (Push, SMS, Email).
+- Wallet accent colour is picked from swatches rather than Figma's dropdown, so all options are visible at once.
+- Setup checklist has 4 steps (Income, Wallets, Recipients, Rules). The "Link Account" card/bank step is left out, since salary arrives in the dedicated virtual account.
+- Type scale: display 40/48, h1 32/40, h2 24/32, h3 20/28, body 16/24, small 14/20, caption 12/16. Arimo for headings, Inter for UI text.

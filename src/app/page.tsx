@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { MarketingHero } from "@/components/layout";
 
-// Entry: send visitors to sign in (signed-in users are redirected to /dashboard by the proxy later)
+// Public landing (Figma "Landing Page": hero only).
 export default function Home() {
-  redirect("/sign-in");
+  return <MarketingHero />;
 }
