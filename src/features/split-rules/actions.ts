@@ -1,7 +1,15 @@
 "use server";
 
-// Split rule mutations (mock). Backend: split_rules table, validated against salary baseline.
+// Split rule mutations + the manual "run split now" trigger.
+import { and, eq, isNull } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { fieldErrorsFrom, type FormState } from "@/lib/form";
+import { requireUserId } from "@/server/auth/session";
+import { isBackendConfigured } from "@/server/auth/supabase";
+import { getDb } from "@/server/db/client";
+import { beneficiaries, splitRules, users, wallets } from "@/server/db/schema";
+import { cycleKeyFor } from "@/server/split-engine/allocate";
+import { runSplit } from "@/server/split-engine/run-split";
 import { ruleSchema, type RuleInput } from "./schemas";
 
 const wait = (ms = 600) => new Promise((r) => setTimeout(r, ms));
@@ -9,24 +17,98 @@ const wait = (ms = 600) => new Promise((r) => setTimeout(r, ms));
 export async function saveRule(input: RuleInput & { id?: string; allocatedBpsExcludingThis?: number; salary?: number }): Promise<FormState<{ id: string }>> {
   const parsed = ruleSchema.safeParse(input);
   if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsFrom(parsed.error.issues) };
-  const { valueKind, amount, bps } = parsed.data;
-  const salary = input.salary ?? 0;
-  if (salary > 0) {
-    const thisBps = valueKind === "percentage" ? bps! : Math.floor(((amount ?? 0) * 10000) / salary);
-    if ((input.allocatedBpsExcludingThis ?? 0) + thisBps > 10000) {
-      return { status: "error", fieldErrors: { value: "This would allocate more than 100% of your salary. Lower the value or pause another rule." } };
+  const { valueKind, amount, bps, destinationType, destinationId, name, priority } = parsed.data;
+
+  if (!isBackendConfigured()) {
+    const salary = input.salary ?? 0;
+    if (salary > 0) {
+      const thisBps = valueKind === "percentage" ? bps! : Math.floor(((amount ?? 0) * 10000) / salary);
+      if ((input.allocatedBpsExcludingThis ?? 0) + thisBps > 10000) return { status: "error", fieldErrors: { value: "This would allocate more than 100% of your salary. Lower the value or pause another rule." } };
     }
+    await wait();
+    return { status: "success", data: { id: input.id ?? `rul_${Date.now()}` } };
   }
-  await wait();
-  return { status: "success", data: { id: input.id ?? `rul_${Date.now()}` } };
+
+  const userId = await requireUserId();
+  const db = getDb();
+  // The destination must belong to this user (never trust an id from the client).
+  const owned =
+    destinationType === "wallet"
+      ? await db.query.wallets.findFirst({ where: and(eq(wallets.id, destinationId), eq(wallets.userId, userId), isNull(wallets.archivedAt)), columns: { id: true } })
+      : await db.query.beneficiaries.findFirst({ where: and(eq(beneficiaries.id, destinationId), eq(beneficiaries.userId, userId), isNull(beneficiaries.archivedAt)), columns: { id: true } });
+  if (!owned) return { status: "error", fieldErrors: { destinationId: "Choose one of your wallets or beneficiaries" } };
+
+  // Server-side over-allocation check against the salary baseline (the engine also skips rules that don't fit).
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { monthlySalary: true } });
+  const salary = user?.monthlySalary ?? 0n;
+  if (salary > 0n) {
+    const others = await db.query.splitRules.findMany({ where: and(eq(splitRules.userId, userId), eq(splitRules.status, "active"), isNull(splitRules.deletedAt)) });
+    const amountOf = (k: string, a: bigint | null, b: number | null) => (k === "fixed" ? a! : (salary * BigInt(b!)) / 10000n);
+    const total = others.filter((r) => r.id !== input.id).reduce((t, r) => t + amountOf(r.valueKind, r.amount, r.bps), 0n) + amountOf(valueKind, amount == null ? null : BigInt(amount), bps);
+    if (total > salary) return { status: "error", fieldErrors: { value: "This would allocate more than 100% of your salary. Lower the value or pause another rule." } };
+  }
+
+  const values = {
+    name,
+    priority,
+    valueKind,
+    amount: valueKind === "fixed" ? BigInt(amount!) : null,
+    bps: valueKind === "percentage" ? bps! : null,
+    destinationType,
+    walletId: destinationType === "wallet" ? destinationId : null,
+    beneficiaryId: destinationType === "beneficiary" ? destinationId : null,
+    updatedAt: new Date(),
+  };
+  let id = input.id;
+  if (id) {
+    const [row] = await db.update(splitRules).set(values).where(and(eq(splitRules.id, id), eq(splitRules.userId, userId), isNull(splitRules.deletedAt))).returning({ id: splitRules.id });
+    if (!row) return { status: "error", message: "Rule not found" };
+  } else {
+    const [row] = await db.insert(splitRules).values({ ...values, userId }).returning({ id: splitRules.id });
+    id = row!.id;
+  }
+  revalidatePath("/split-rules");
+  return { status: "success", data: { id } };
 }
 
 export async function setRuleStatus(id: string, status: "active" | "paused"): Promise<FormState> {
-  await wait(400);
-  return id && status ? { status: "success" } : { status: "error", message: "Rule not found" };
+  if (!isBackendConfigured()) {
+    await wait(400);
+    return id && status ? { status: "success" } : { status: "error", message: "Rule not found" };
+  }
+  const userId = await requireUserId();
+  const [row] = await getDb().update(splitRules).set({ status, updatedAt: new Date() }).where(and(eq(splitRules.id, id), eq(splitRules.userId, userId), isNull(splitRules.deletedAt))).returning({ id: splitRules.id });
+  revalidatePath("/split-rules");
+  return row ? { status: "success" } : { status: "error", message: "Rule not found" };
 }
 
 export async function deleteRule(id: string): Promise<FormState> {
-  await wait();
-  return id ? { status: "success" } : { status: "error", message: "Rule not found" };
+  if (!isBackendConfigured()) {
+    await wait();
+    return id ? { status: "success" } : { status: "error", message: "Rule not found" };
+  }
+  const userId = await requireUserId();
+  const [row] = await getDb().update(splitRules).set({ deletedAt: new Date() }).where(and(eq(splitRules.id, id), eq(splitRules.userId, userId), isNull(splitRules.deletedAt))).returning({ id: splitRules.id });
+  revalidatePath("/split-rules");
+  return row ? { status: "success" } : { status: "error", message: "Rule not found" };
+}
+
+/** Manual trigger. Same runSplit as the webhook and cron, so it can't double-run a cycle. */
+export async function runSplitNow(): Promise<FormState> {
+  if (!isBackendConfigured()) {
+    await wait();
+    return { status: "success", message: "Split completed (demo)" };
+  }
+  const userId = await requireUserId();
+  const db = getDb();
+  const res = await runSplit(db, { userId, cycleKey: cycleKeyFor(new Date()), trigger: "manual" });
+  if (res.status === "already_run") return { status: "error", message: "This month's salary has already been split." };
+  if (res.status === "nothing_to_do") return { status: "error", message: res.reason };
+  if (res.payoutIds.length) {
+    const { sendPayout } = await import("@/server/payouts/payouts");
+    const { paystackTransfers } = await import("@/server/payments/paystack/transfers");
+    await Promise.allSettled(res.payoutIds.map((id) => sendPayout(db, paystackTransfers, id)));
+  }
+  revalidatePath("/dashboard");
+  return { status: "success", message: res.status === "partial" ? "Split ran, but some rules were skipped. See notifications." : "Split completed" };
 }

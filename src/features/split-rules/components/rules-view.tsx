@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Landmark, Pause, Pencil, PiggyBank, Play, Plus, Trash2 } from "lucide-react";
+import { Landmark, Pause, PlayCircle, Pencil, PiggyBank, Play, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card, Modal, Pagination, SearchBox, Segmented, StackedBar, Table, TableCard, Td, Th, usePaged } from "@/components/ui";
 import { ConfirmDialog, EmptyState, SuccessDialog, useToast } from "@/components/feedback";
 import { formatBps, formatNaira, toBps } from "@/lib/money";
 import type { Beneficiary, SplitRule, Wallet } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
-import { deleteRule, setRuleStatus } from "../actions";
+import { deleteRule, runSplitNow, setRuleStatus } from "../actions";
 import { RuleForm } from "./rule-form";
 
 type Filter = "all" | "active" | "paused";
@@ -38,6 +38,13 @@ export function RulesView({
   const [created, setCreated] = useState(false);
   const [toDelete, setToDelete] = useState<SplitRule | null>(null);
   const [pending, start] = useTransition();
+  const [splitting, startSplit] = useTransition();
+  const splitNow = () =>
+    startSplit(async () => {
+      const r = await runSplitNow();
+      toast({ tone: r.status === "success" ? "success" : "error", message: (r.status !== "idle" && r.message) || "Split finished" });
+      if (r.status === "success") router.refresh();
+    });
 
   const active = rules.filter((r) => r.status === "active");
   const allocated = active.reduce((s, r) => s + r.amount, 0);
@@ -125,6 +132,9 @@ export function RulesView({
                   { value: "paused", label: "Paused" },
                 ]}
               />
+              <Button size="sm" variant="outline" loading={splitting} icon={<PlayCircle className="size-4" />} onClick={splitNow}>
+                Run split now
+              </Button>
             </>
           ) : null
         }
