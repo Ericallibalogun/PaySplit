@@ -48,7 +48,7 @@ export async function DashboardView({ scenario, now }: { scenario: DemoScenario;
       {onboarding ? <OnboardingBanner progress={p} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_repeat(3,1fr)]">
-        <BalanceCard account={account} holder={`${user.firstName} ${user.lastName}`} />
+        <BalanceCard account={account} holder={`${user.firstName} ${user.lastName}`} verified={user.kycStatus === "approved"} />
         <KpiCard
           title="Split Allocation"
           href="/split-rules"

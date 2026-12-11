@@ -1,17 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Copy, Eye, EyeOff } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
 import { useToast } from "@/components/feedback";
 import { formatNaira } from "@/lib/money";
 import type { VirtualAccount } from "@/lib/types";
+import { openVirtualAccount } from "@/features/kyc/actions";
 
 /** Salary account balance with hide toggle and the "account details" modal. */
-export function BalanceCard({ account, holder }: { account: VirtualAccount | null; holder: string }) {
+export function BalanceCard({ account, holder, verified = false }: { account: VirtualAccount | null; holder: string; verified?: boolean }) {
   const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
   const toast = useToast();
+  const router = useRouter();
+  const [opening, startOpening] = useTransition();
   const balance = account?.balance ?? 0;
 
   return (
@@ -29,6 +33,24 @@ export function BalanceCard({ account, holder }: { account: VirtualAccount | nul
             *****{account.accountNumber.slice(-4)} {holder} ·{" "}
             <button type="button" className="text-brand-500 hover:underline" onClick={() => setOpen(true)}>
               View Account Details
+            </button>
+          </>
+        ) : verified ? (
+          <>
+            You&apos;re verified. Your salary account isn&apos;t open yet ·{" "}
+            <button
+              type="button"
+              disabled={opening}
+              className="text-brand-500 hover:underline disabled:text-gray-400"
+              onClick={() =>
+                startOpening(async () => {
+                  const r = await openVirtualAccount();
+                  if (r.status === "error") toast({ tone: "error", message: r.message ?? "Try again shortly" });
+                  router.refresh();
+                })
+              }
+            >
+              {opening ? "Opening…" : "Open account"}
             </button>
           </>
         ) : (

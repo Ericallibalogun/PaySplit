@@ -10,6 +10,8 @@ import { confirmIdentityOtp, lookupIdentity, saveProfileBasics, submitDocument, 
 
 const STEPS = ["Profile Basics", "Identity Verification", "Biometrics Liveness"];
 
+type Identity = { method: "bvn" | "nin"; value: string };
+
 type Stage = "basics" | "identity" | "identity-otp" | "liveness";
 const stageIndex: Record<Stage, number> = { basics: 0, identity: 1, "identity-otp": 1, liveness: 2 };
 
@@ -25,6 +27,8 @@ export function KycWizard() {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("basics");
   const [approved, setApproved] = useState(false);
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [maskedPhone, setMaskedPhone] = useState("*******78");
 
   const back = () => setStage((s) => (s === "liveness" ? "identity" : s === "identity-otp" ? "identity" : "basics"));
   const skip = () => (stage === "liveness" ? router.push("/setup") : setStage(stage === "basics" ? "identity" : "liveness"));
@@ -49,9 +53,16 @@ export function KycWizard() {
           </div>
           <div className="flex flex-1 flex-col rounded-xl border border-gray-100 bg-surface px-5 py-8 sm:px-10 lg:px-12">
             {stage === "basics" ? <ProfileBasics onDone={() => setStage("identity")} /> : null}
-            {stage === "identity" ? <IdentityStep onOtp={() => setStage("identity-otp")} onDone={() => setStage("liveness")} /> : null}
-            {stage === "identity-otp" ? <IdentityOtp onDone={() => setStage("liveness")} /> : null}
-            {stage === "liveness" ? <LivenessStep onApproved={() => setApproved(true)} /> : null}
+            {stage === "identity" ? <IdentityStep
+                onFound={(id, r) => {
+                  setIdentity(id);
+                  setMaskedPhone(r.maskedPhone);
+                  setStage(r.otp ? "identity-otp" : "liveness");
+                }}
+                onDone={() => setStage("liveness")}
+              /> : null}
+            {stage === "identity-otp" ? <IdentityOtp maskedPhone={maskedPhone} onDone={() => setStage("liveness")} /> : null}
+            {stage === "liveness" ? <LivenessStep identity={identity} onApproved={() => setApproved(true)} /> : null}
           </div>
         </section>
       </div>
@@ -125,7 +136,7 @@ function ProfileBasics({ onDone }: { onDone: () => void }) {
   );
 }
 
-function IdentityStep({ onOtp, onDone }: { onOtp: () => void; onDone: () => void }) {
+function IdentityStep({ onFound, onDone }: { onFound: (id: Identity, r: { maskedPhone: string; otp: boolean }) => void; onDone: () => void }) {
   const [region, setRegion] = useState<"ng" | "intl">("ng");
   const [method, setMethod] = useState<"bvn" | "nin">("bvn");
   const [doc, setDoc] = useState<"passport" | "drivers_license">("passport");
@@ -142,10 +153,11 @@ function IdentityStep({ onOtp, onDone }: { onOtp: () => void; onDone: () => void
         if (!file) return setError("Upload a clear photo of your document.");
         const r = await submitDocument({ kind: doc, fileName: file.name });
         if (r.status === "success") onDone();
+        else if (r.status === "error") setError(r.message);
         return;
       }
       const r = await lookupIdentity({ method, value });
-      if (r.status === "success") onOtp();
+      if (r.status === "success") onFound({ method, value }, r.data ?? { maskedPhone: "", otp: false });
       else if (r.status === "error" && r.fieldErrors?.id) setFieldError(r.fieldErrors.id);
       else if (r.status === "error") setError(r.message);
     });
@@ -245,7 +257,7 @@ function IdentityStep({ onOtp, onDone }: { onOtp: () => void; onDone: () => void
   );
 }
 
-function IdentityOtp({ onDone }: { onDone: () => void }) {
+function IdentityOtp({ maskedPhone, onDone }: { maskedPhone: string; onDone: () => void }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
@@ -261,7 +273,7 @@ function IdentityOtp({ onDone }: { onDone: () => void }) {
         });
       }}
     >
-      <StepTitle title="Verify BVN" subtitle="We've sent a code to the phone number on your BVN (*******78)." />
+      <StepTitle title="Verify BVN" subtitle={`We've sent a code to the phone number on your BVN (${maskedPhone}).`} />
       <OtpInput value={code} onChange={setCode} invalid={!!error} />
       <p className="mt-3 text-center text-sm text-gray-700">
         Didn&apos;t get a code? <button type="button" className="underline underline-offset-2">Click to resend.</button>
@@ -276,8 +288,14 @@ function IdentityOtp({ onDone }: { onDone: () => void }) {
   );
 }
 
-function LivenessStep({ onApproved }: { onApproved: () => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+function LivenessStep({ identity, onApproved }: { identity: Identity | null; onApproved: () => void }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  // The <video> remounts after Retake, so reattach the stream whenever it mounts.
+  const attachVideo = (el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    if (el && streamRef.current && el.srcObject !== streamRef.current) el.srcObject = streamRef.current;
+  };
   const [camera, setCamera] = useState<"starting" | "on" | "blocked">("starting");
   const [shot, setShot] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -291,6 +309,7 @@ function LivenessStep({ onApproved }: { onApproved: () => void }) {
       .then((s) => {
         if (cancelled) return s.getTracks().forEach((t) => t.stop());
         stream = s;
+        streamRef.current = s;
         if (videoRef.current) videoRef.current.srcObject = s;
         setCamera("on");
       })
@@ -320,7 +339,7 @@ function LivenessStep({ onApproved }: { onApproved: () => void }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={shot} alt="Your captured selfie" className="size-full -scale-x-100 object-cover" />
           ) : (
-            <video ref={videoRef} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
+            <video ref={attachVideo} autoPlay playsInline muted className="size-full -scale-x-100 object-cover" />
           )}
           {camera !== "on" && !shot ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-xs text-gray-700">
@@ -345,9 +364,11 @@ function LivenessStep({ onApproved }: { onApproved: () => void }) {
             const img = shot ?? capture();
             setShot(img);
             start(async () => {
-              const r = await submitLiveness({ imageDataUrl: img });
+              const r = await submitLiveness({ imageDataUrl: img, method: identity?.method, value: identity?.value });
               if (r.status === "success") onApproved();
-              else setError("We couldn't confirm it's you. Move to better light, remove glasses and try again.");
+              else {
+                setError((r.status === "error" && r.message) || "We couldn't confirm it's you. Move to better light, remove glasses and try again.");
+              }
             });
           }}
         >
