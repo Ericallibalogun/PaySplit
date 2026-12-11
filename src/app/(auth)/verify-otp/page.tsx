@@ -13,6 +13,6 @@ export default function Page({ searchParams }: PageProps<"/verify-otp">) {
 }
 
 async function Otp({ searchParams }: { searchParams: PageProps<"/verify-otp">["searchParams"] }) {
-  const { email } = await searchParams;
-  return <VerifyOtpForm email={typeof email === "string" ? email : "your email"} />;
+  const { email, name } = await searchParams;
+  return <VerifyOtpForm email={typeof email === "string" ? email : "your email"} firstName={typeof name === "string" ? name : undefined} />;
 }

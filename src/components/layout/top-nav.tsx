@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, LogOut, Menu, Search, Settings, ShieldCheck, X } from "lucide-react";
 import { Avatar, Logo } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { signOut } from "@/features/auth/actions";
 
 const links = [
   { href: "/dashboard", label: "Dashboard" },
@@ -97,9 +98,12 @@ export function TopNav({ firstName, fullName, unread }: { firstName: string; ful
                   Security
                 </MenuLink>
                 <div className="my-1 h-px bg-gray-100" />
-                <MenuLink href="/sign-in" icon={<LogOut className="size-4" />} onSelect={() => setMenuOpen(false)} danger>
-                  Log out
-                </MenuLink>
+                <form action={signOut}>
+                  <button type="submit" role="menuitem" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger hover:bg-gray-50">
+                    <LogOut className="size-4" />
+                    Log out
+                  </button>
+                </form>
               </div>
             ) : null}
           </div>
@@ -123,9 +127,9 @@ export function TopNav({ firstName, fullName, unread }: { firstName: string; ful
   );
 }
 
-function MenuLink({ href, icon, children, onSelect, danger }: { href: string; icon: React.ReactNode; children: React.ReactNode; onSelect: () => void; danger?: boolean }) {
+function MenuLink({ href, icon, children, onSelect }: { href: string; icon: React.ReactNode; children: React.ReactNode; onSelect: () => void }) {
   return (
-    <Link href={href} role="menuitem" onClick={onSelect} className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-gray-50", danger ? "text-danger" : "text-gray-850")}>
+    <Link href={href} role="menuitem" onClick={onSelect} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-gray-850 hover:bg-gray-50">
       {icon}
       {children}
     </Link>
