@@ -23,6 +23,19 @@ A dated record of what was built each day of the one-week PaySplit build.
   table cards with search, filters and pagination; Transaction Details side sheet; Create Split Rule modal;
   wallet and beneficiary detail layouts; single Profile & Setting page.
 
-## Fri 11 Dec 2026: backend starts
+## Fri 11 Dec 2026: backend
 - Pushed the frontend to GitHub.
-- Next: database schema and migrations, double-entry ledger, split engine with tests.
+- Postgres schema with Drizzle migrations. Money is stored as kobo (bigint) in a double-entry ledger:
+  every entry's lines sum to zero, enforced by a deferred database trigger, and lines are append-only.
+- Split engine: rules run in priority order; percentages are of gross salary; a rule that doesn't fit is
+  skipped, never part-paid; beneficiary payouts need verified KYC. One split per user per month
+  (unique key), so webhooks, the cron and the "Run split now" button can't double-split.
+- Paystack: signed webhook (HMAC-SHA512) for salary landing in the virtual account, transfers to
+  beneficiaries with a state machine (pending, sending, success, failed, reversed) and a sweep for stuck
+  payouts. Webhook events are stored once, so replays are ignored.
+- Supabase Auth: sign up with email OTP, sign in, password reset, session refresh in `src/proxy.ts`.
+- Every screen now reads and writes real data when keys are set, and falls back to demo data otherwise.
+- KYC with Dojah: BVN/NIN lookup, then a selfie matched against the ID photo. Only the last 4 digits of
+  the ID are stored. On approval the user's Paystack dedicated virtual account is opened.
+- 28 tests (unit, plus integration tests against a real Postgres) run in CI.
+- Next: create the Supabase, Paystack and Dojah sandbox accounts, run it end to end, deploy to Vercel.
