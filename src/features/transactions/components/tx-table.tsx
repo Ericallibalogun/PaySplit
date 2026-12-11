@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, Share } from "lucide-react";
-import { Chip, Modal, Table, Td, Th, buttonClass } from "@/components/ui";
+import { Chip, MobileList, MobileRow, Modal, Table, Td, Th, buttonClass } from "@/components/ui";
 import { formatNaira } from "@/lib/money";
 import type { Transaction } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
@@ -14,7 +14,25 @@ export function TxTable({ transactions, destinationLabel = "Destination" }: { tr
   const [open, setOpen] = useState<Transaction | null>(null);
   return (
     <>
-      <Table>
+      <MobileList label="Transactions">
+        {transactions.map((t) => (
+          <MobileRow
+            key={t.id}
+            onClick={() => setOpen(t)}
+            leading={<TxIcon tx={t} className="size-8 [&_svg]:size-4" />}
+            title={t.description}
+            subtitle={formatDateTime(t.createdAt)}
+            value={<span className={`font-medium tabular-nums ${amountClass(t)}`}>{formatNaira(t.direction === "credit" ? t.amount : -t.amount, { sign: true })}</span>}
+            meta={
+              <>
+                <TxStatusBadge status={t.status} />
+                <Chip>{t.category}</Chip>
+              </>
+            }
+          />
+        ))}
+      </MobileList>
+      <Table withMobileList>
         <thead>
           <tr>
             <Th className="w-10">

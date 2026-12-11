@@ -22,7 +22,7 @@ export function TableCard({
     <section className={cn("rounded-[20px] border border-gray-100 bg-gray-50/70 p-2 shadow-card", className)}>
       <header className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
         <h2 className="font-sans text-base font-medium text-ink">{title}</h2>
-        {toolbar ? <div className="flex flex-wrap items-center gap-2">{toolbar}</div> : null}
+        {toolbar ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{toolbar}</div> : null}
       </header>
       <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-surface">{children}</div>
       {footer ? <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 pb-1 text-xs text-gray-600">{footer}</div> : null}
@@ -32,7 +32,7 @@ export function TableCard({
 
 export function SearchBox({ value, onChange, label = "Search", className }: { value: string; onChange: (v: string) => void; label?: string; className?: string }) {
   return (
-    <label className={cn("relative", className)}>
+    <label className={cn("relative w-full sm:w-auto", className)}>
       <span className="sr-only">{label}</span>
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-500" />
       <input
@@ -40,15 +40,67 @@ export function SearchBox({ value, onChange, label = "Search", className }: { va
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search"
-        className="h-9 w-44 rounded-lg border border-gray-150 bg-surface pr-3 pl-9 text-sm outline-none focus:border-brand-500"
+        className="h-9 w-full rounded-lg sm:w-44 border border-gray-150 bg-surface pr-3 pl-9 text-sm outline-none focus:border-brand-500"
       />
     </label>
   );
 }
 
-/** Table primitives with the Figma row rhythm. */
-export function Table({ children, className }: { children: ReactNode; className?: string }) {
-  return <table className={cn("w-full min-w-[720px] border-collapse text-left text-sm", className)}>{children}</table>;
+/** Table primitives with the Figma row rhythm. Pass `withMobileList` when a <MobileList> renders the
+ *  same rows below md: the table is then hidden on phones instead of scrolling sideways. */
+export function Table({ children, className, withMobileList }: { children: ReactNode; className?: string; withMobileList?: boolean }) {
+  return <table className={cn("w-full min-w-[720px] border-collapse text-left text-sm", withMobileList && "hidden md:table", className)}>{children}</table>;
+}
+
+/** Phone layout for a table: one stacked card per row. */
+export function MobileList({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <ul aria-label={label} className="divide-y divide-gray-100 md:hidden">
+      {children}
+    </ul>
+  );
+}
+
+/** A row on phones: leading visual, title + subtitle, value on the right, then a meta line with actions. */
+export function MobileRow({
+  leading,
+  title,
+  subtitle,
+  value,
+  meta,
+  actions,
+  onClick,
+}: {
+  leading?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  value?: ReactNode;
+  meta?: ReactNode;
+  actions?: ReactNode;
+  onClick?: () => void;
+}) {
+  return (
+    <li className={cn("flex flex-col gap-2 px-4 py-3 text-sm", onClick && "cursor-pointer active:bg-gray-50")} onClick={onClick}>
+      <div className="flex items-start gap-3">
+        {leading ? <div className="shrink-0 pt-0.5">{leading}</div> : null}
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium text-ink">{title}</div>
+          {subtitle ? <div className="mt-0.5 truncate text-xs text-gray-600">{subtitle}</div> : null}
+        </div>
+        {value ? <div className="shrink-0 text-right">{value}</div> : null}
+      </div>
+      {meta || actions ? (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-gray-600">{meta}</div>
+          {actions ? (
+            <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
+              {actions}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
 }
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return <th scope="col" className={cn("border-b border-gray-100 px-4 py-3 text-xs font-normal whitespace-nowrap text-gray-600", className)}>{children}</th>;

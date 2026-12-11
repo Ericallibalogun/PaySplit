@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ArrowRight, Eye, Landmark, Pencil, Plus, Target, Trash2 } from "lucide-react";
-import { Avatar, Button, Card, Chip, Modal, Pagination, ProgressBar, SearchBox, Segmented, Table, TableCard, Td, Th, usePaged } from "@/components/ui";
+import { Avatar, Button, Card, Chip, MobileList, MobileRow, Modal, Pagination, ProgressBar, SearchBox, Segmented, Table, TableCard, Td, Th, usePaged } from "@/components/ui";
 import { ConfirmDialog, EmptyState, SuccessDialog, useToast } from "@/components/feedback";
 import { categoryLabel } from "@/lib/options";
 import { formatNaira } from "@/lib/money";
@@ -231,7 +231,35 @@ function BeneficiaryTable({
       ) : slice.length === 0 ? (
         <EmptyState title="No matching beneficiaries" description="Try a different filter or search term." />
       ) : (
-        <Table>
+        <>
+          <MobileList label="Beneficiaries">
+            {slice.map((b) => (
+              <MobileRow
+                key={b.id}
+                onClick={() => router.push(`/destination/beneficiaries/${b.id}`)}
+                leading={<Avatar name={b.nickname ?? b.name} color="#0F324A" className="size-8 text-[10px]" />}
+                title={b.nickname ?? b.name}
+                subtitle={`${b.bankName} · ${maskAccount(b.accountNumber)}`}
+                meta={
+                  <>
+                    <Chip>{categoryLabel(b.category)}</Chip>
+                    <span>{b.nextSplitDate && isActive(b) ? `Next split ${formatDate(b.nextSplitDate)}` : "Paused"}</span>
+                  </>
+                }
+                actions={
+                  <>
+                    <IconBtn label={`Edit ${b.nickname ?? b.name}`} onClick={() => setEditing(b)}>
+                      <Pencil className="size-4" />
+                    </IconBtn>
+                    <IconBtn label={`Delete ${b.nickname ?? b.name}`} onClick={() => setRemoving(b)} danger>
+                      <Trash2 className="size-4" />
+                    </IconBtn>
+                  </>
+                }
+              />
+            ))}
+          </MobileList>
+        <Table withMobileList>
           <thead>
             <tr>
               <Th>Recipient/Entity</Th>
@@ -277,6 +305,7 @@ function BeneficiaryTable({
             ))}
           </tbody>
         </Table>
+        </>
       )}
       <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit beneficiary">
         {editing ? (

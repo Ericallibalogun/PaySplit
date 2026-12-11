@@ -15,5 +15,5 @@ export { VerticalStepper, HorizontalStepper } from "./stepper";
 export { ChoiceCard } from "./choice-card";
 export { MoneyInput } from "./money-input";
 export { ActionMenu } from "./action-menu";
-export { TableCard, SearchBox, Table, Th, Td, Chip, Pagination, usePaged } from "./table";
+export { TableCard, SearchBox, Table, Th, Td, Chip, MobileList, MobileRow, Pagination, usePaged } from "./table";
 export { CopyButton } from "./copy-button";

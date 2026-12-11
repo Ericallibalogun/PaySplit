@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Landmark, Pause, PlayCircle, Pencil, PiggyBank, Play, Plus, Trash2 } from "lucide-react";
-import { Badge, Button, Card, Modal, Pagination, SearchBox, Segmented, StackedBar, Table, TableCard, Td, Th, usePaged } from "@/components/ui";
+import { Badge, Button, Card, MobileList, MobileRow, Modal, Pagination, SearchBox, Segmented, StackedBar, Table, TableCard, Td, Th, usePaged } from "@/components/ui";
 import { ConfirmDialog, EmptyState, SuccessDialog, useToast } from "@/components/feedback";
 import { formatBps, formatNaira, toBps } from "@/lib/money";
 import type { Beneficiary, SplitRule, Wallet } from "@/lib/types";
@@ -158,7 +158,39 @@ export function RulesView({
         ) : slice.length === 0 ? (
           <EmptyState title="No matching rules" description="Change the filter or search to see your other rules." />
         ) : (
-          <Table>
+          <>
+            <MobileList label="Split rules">
+              {slice.map((r) => (
+                <MobileRow
+                  key={r.id}
+                  leading={r.destination.type === "wallet" ? <PiggyBank className="size-5 text-brand-600" /> : <Landmark className="size-5 text-gray-600" />}
+                  title={
+                    <span className="flex items-center gap-2">
+                      <span className="text-xs font-normal text-gray-500">#{r.priority}</span>
+                      <span className="truncate">{r.name}</span>
+                      {r.status === "paused" ? <Badge>Paused</Badge> : null}
+                    </span>
+                  }
+                  subtitle={`To ${r.destinationName} · ${r.value.kind === "percentage" ? formatBps(r.value.bps) : formatNaira(r.value.amount)}`}
+                  value={<span className="font-medium tabular-nums">{r.status === "active" ? formatNaira(r.amount) : "—"}</span>}
+                  meta={<>Created {formatDate(r.createdAt)}</>}
+                  actions={
+                    <>
+                      <IconBtn label={r.status === "active" ? `Pause ${r.name}` : `Resume ${r.name}`} onClick={() => toggle(r)} disabled={pending}>
+                        {r.status === "active" ? <Pause className="size-4" /> : <Play className="size-4" />}
+                      </IconBtn>
+                      <IconBtn label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
+                        <Pencil className="size-4" />
+                      </IconBtn>
+                      <IconBtn label={`Delete ${r.name}`} onClick={() => setToDelete(r)} danger>
+                        <Trash2 className="size-4" />
+                      </IconBtn>
+                    </>
+                  }
+                />
+              ))}
+            </MobileList>
+          <Table withMobileList>
             <thead>
               <tr>
                 <Th>Rule Name</Th>
@@ -205,6 +237,7 @@ export function RulesView({
               ))}
             </tbody>
           </Table>
+          </>
         )}
       </TableCard>
 

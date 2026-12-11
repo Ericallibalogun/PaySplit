@@ -38,4 +38,6 @@ A dated record of what was built each day of the one-week PaySplit build.
 - KYC with Dojah: BVN/NIN lookup, then a selfie matched against the ID photo. Only the last 4 digits of
   the ID are stored. On approval the user's Paystack dedicated virtual account is opened.
 - 28 tests (unit, plus integration tests against a real Postgres) run in CI.
+- Tables on phones: Split Rules, Transactions/activity and Beneficiaries now show one stacked card per
+  row below the tablet breakpoint instead of a table that is cut off and scrolls sideways.
 - Next: create the Supabase, Paystack and Dojah sandbox accounts, run it end to end, deploy to Vercel.
