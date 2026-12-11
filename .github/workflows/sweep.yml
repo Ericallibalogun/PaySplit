@@ -6,7 +6,12 @@ on:
 jobs:
   sweep:
     runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ secrets.APP_URL }}
+      SWEEP_SECRET: ${{ secrets.SWEEP_SECRET }}
     steps:
-      - run: |
-          curl -fsS -X POST "${{ secrets.APP_URL }}/api/jobs/sweep" \
-            -H "Authorization: Bearer ${{ secrets.SWEEP_SECRET }}"
+      # Skips quietly until the app is deployed and both secrets are set.
+      - if: env.APP_URL != '' && env.SWEEP_SECRET != ''
+        run: |
+          curl -fsS -X POST "$APP_URL/api/jobs/sweep" \
+            -H "Authorization: Bearer $SWEEP_SECRET"
