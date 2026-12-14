@@ -1,0 +1,12 @@
+# PaySplit backend service (Railway). The Next.js app is deployed separately on Vercel.
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+COPY tsconfig.json ./
+COPY src/backend ./src/backend
+COPY src/server ./src/server
+COPY src/lib ./src/lib
+EXPOSE 4000
+CMD ["npm", "run", "backend:start"]

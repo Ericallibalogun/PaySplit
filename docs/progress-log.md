@@ -41,3 +41,14 @@ A dated record of what was built each day of the one-week PaySplit build.
 - Tables on phones: Split Rules, Transactions/activity and Beneficiaries now show one stacked card per
   row below the tablet breakpoint instead of a table that is cut off and scrolls sideways.
 - Next: create the Supabase, Paystack and Dojah sandbox accounts, run it end to end, deploy to Vercel.
+
+## Mon 14 Dec 2026: deployment split
+- Moved everything that moves money into a separate backend service (`src/backend`, Hono on Node) for
+  Railway: Paystack webhook, split runs, payouts, a payout sweep every 5 minutes and an hourly payday
+  job (Railway runs these on timers, so no external cron). Built from `Dockerfile.backend`.
+- The Next.js app on Vercel keeps the screens, sign-in, KYC and everyday edits. "Run split now" calls
+  the backend with the user's Supabase token. The webhook, sweep and cron routes were removed from it.
+- Both deploys share the domain code in `src/server` and the Supabase database.
+- 32 tests, including the backend's HTTP endpoints (signature check, secret-protected jobs, a signed
+  salary webhook through to a sent payout, one manual split per month).
+- Deployment guide for Supabase, Railway, Vercel and Paystack in `docs/deploy.md`.

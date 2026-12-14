@@ -5,11 +5,9 @@ import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { fieldErrorsFrom, type FormState } from "@/lib/form";
 import { requireUserId } from "@/server/auth/session";
-import { isBackendConfigured } from "@/server/auth/supabase";
+import { isBackendConfigured, supabaseServer } from "@/server/auth/supabase";
 import { getDb } from "@/server/db/client";
 import { beneficiaries, splitRules, users, wallets } from "@/server/db/schema";
-import { cycleKeyFor } from "@/server/split-engine/allocate";
-import { runSplit } from "@/server/split-engine/run-split";
 import { ruleSchema, type RuleInput } from "./schemas";
 
 const wait = (ms = 600) => new Promise((r) => setTimeout(r, ms));
@@ -99,16 +97,25 @@ export async function runSplitNow(): Promise<FormState> {
     await wait();
     return { status: "success", message: "Split completed (demo)" };
   }
-  const userId = await requireUserId();
-  const db = getDb();
-  const res = await runSplit(db, { userId, cycleKey: cycleKeyFor(new Date()), trigger: "manual" });
-  if (res.status === "already_run") return { status: "error", message: "This month's salary has already been split." };
-  if (res.status === "nothing_to_do") return { status: "error", message: res.reason };
-  if (res.payoutIds.length) {
-    const { sendPayout } = await import("@/server/payouts/payouts");
-    const { paystackTransfers } = await import("@/server/payments/paystack/transfers");
-    await Promise.allSettled(res.payoutIds.map((id) => sendPayout(db, paystackTransfers, id)));
+  await requireUserId();
+  // Splits and payouts run on the backend service (Railway); this app only asks for one.
+  const backend = process.env.BACKEND_URL;
+  const { data } = await (await supabaseServer()).auth.getSession();
+  if (!backend || !data.session) return { status: "error", message: "The split service isn't reachable right now. Try again shortly." };
+  let res: Response;
+  try {
+    res = await fetch(`${backend.replace(/\/$/, "")}/splits/run`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${data.session.access_token}` },
+      signal: AbortSignal.timeout(30_000),
+      cache: "no-store",
+    });
+  } catch {
+    return { status: "error", message: "The split service isn't reachable right now. Try again shortly." };
   }
-  revalidatePath("/dashboard");
-  return { status: "success", message: res.status === "partial" ? "Split ran, but some rules were skipped. See notifications." : "Split completed" };
+  const body = (await res.json().catch(() => ({}))) as { status?: string; reason?: string };
+  if (res.status === 409) return { status: "error", message: body.status === "already_run" ? "This month's salary has already been split." : (body.reason ?? "Nothing to split yet.") };
+  if (!res.ok) return { status: "error", message: "The split didn't run. Try again shortly." };
+  revalidatePath("/", "layout");
+  return { status: "success", message: body.status === "partial" ? "Split ran, but some rules were skipped. See notifications." : "Split completed" };
 }

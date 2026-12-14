@@ -49,7 +49,7 @@ npm run dev
 
 ## Deploy
 
-Vercel (whole app) + Supabase (Postgres and Auth) + Paystack test mode + Dojah sandbox.
+Frontend on Vercel, backend service (`src/backend`) on Railway, Supabase for Postgres and Auth, Paystack test mode, Dojah sandbox.
 Step by step, including every environment variable: [docs/deploy.md](docs/deploy.md).
 
 ## UI status (mock data)

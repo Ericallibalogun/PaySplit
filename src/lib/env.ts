@@ -5,8 +5,8 @@ import { z } from "zod";
 const schema = z.object({
   DATABASE_URL: z.string().url(),
   PAYSTACK_SECRET_KEY: z.string().startsWith("sk_"),
-  CRON_SECRET: z.string().min(16),
-  SWEEP_SECRET: z.string().min(16),
+  BACKEND_SECRET: z.string().min(16),
+  BACKEND_URL: z.string().url(),
   APP_URL: z.string().url().default("http://localhost:3000"),
 });
 
