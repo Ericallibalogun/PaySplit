@@ -6,7 +6,13 @@ import type { Db } from "@/server/db/client";
 import { kycChecks, users, virtualAccounts } from "@/server/db/schema";
 import { notify } from "@/server/notifications/notify";
 import { createCustomer, createDedicatedAccount } from "@/server/payments/paystack/dedicated-accounts";
-import { isDojahSandbox, lookupId, maskPhone, verifySelfie, type IdMethod } from "./dojah";
+import { KycProviderError, kycProvider, maskPhone, type IdMethod } from "./provider";
+
+async function provider() {
+  const p = await kycProvider();
+  if (!p) throw new KycProviderError("no KYC provider configured", 503, null);
+  return p;
+}
 
 const last4 = (v: string) => v.slice(-4);
 
@@ -18,7 +24,7 @@ export function namesMatch(user: { firstName: string; lastName: string }, id: { 
 }
 
 export async function startIdCheck(db: Db, userId: string, method: IdMethod, value: string) {
-  const rec = await lookupId(method, value);
+  const rec = await (await provider()).lookupId(method, value);
   await db.insert(kycChecks).values({ userId, method, idLast4: last4(value), status: "pending", result: { stage: "lookup", found: true } });
   await db.update(users).set({ kycStatus: "pending", kycTier: 1 }).where(and(eq(users.id, userId), eq(users.kycStatus, "not_started")));
   return { maskedPhone: maskPhone(rec.phone) };
@@ -29,16 +35,17 @@ export type LivenessOutcome = { status: "approved" } | { status: "rejected"; rea
 export async function completeLiveness(db: Db, userId: string, method: IdMethod, value: string, selfieBase64: string): Promise<LivenessOutcome> {
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!user) throw new Error("user not found");
-  const r = await verifySelfie(method, value, selfieBase64);
-  // The sandbox returns fixed test identities, so the name check only applies against live Dojah.
-  const nameOk = isDojahSandbox() || namesMatch(user, r);
+  const p = await provider();
+  const r = await p.verifySelfie(method, value, selfieBase64);
+  // Sandboxes return fixed test identities, so the name check only applies against a live provider.
+  const nameOk = p.isSandbox() || namesMatch(user, r);
   const approved = r.match && nameOk;
   await db.insert(kycChecks).values({
     userId,
     method: "liveness",
     idLast4: last4(value),
     status: approved ? "approved" : "rejected",
-    result: { stage: "selfie", idMethod: method, match: r.match, confidence: r.confidence, nameOk },
+    result: { stage: "selfie", provider: p.name, idMethod: method, match: r.match, confidence: r.confidence, nameOk },
   });
   if (!approved) return { status: "rejected", reason: r.match ? "name_mismatch" : "no_match" };
 

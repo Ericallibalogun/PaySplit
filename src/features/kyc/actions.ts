@@ -1,6 +1,6 @@
 "use server";
 
-// KYC server actions. Live: Dojah (BVN/NIN lookup, then selfie match against the ID photo),
+// KYC server actions. Live: Youverify or Dojah (BVN/NIN lookup, then selfie match against the ID photo),
 // then a Paystack dedicated virtual account. Demo mode (no keys): canned responses.
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -9,12 +9,12 @@ import { requireUserId } from "@/server/auth/session";
 import { isBackendConfigured } from "@/server/auth/supabase";
 import { getDb } from "@/server/db/client";
 import { users } from "@/server/db/schema";
-import { DojahError, isDojahConfigured } from "@/server/kyc/dojah";
+import { KycProviderError, kycProvider } from "@/server/kyc/provider";
 import { completeLiveness, provisionVirtualAccount, startIdCheck, submitIdDocument } from "@/server/kyc/kyc";
 import { bvnSchema, ninSchema, profileBasicsSchema } from "./schemas";
 
 const wait = (ms = 900) => new Promise((r) => setTimeout(r, ms));
-const live = () => isBackendConfigured() && isDojahConfigured();
+const live = async () => isBackendConfigured() && (await kycProvider()) !== null;
 
 type Method = "bvn" | "nin";
 
@@ -23,10 +23,10 @@ function validId(method: Method, value: string) {
 }
 
 function providerMessage(e: unknown, method: Method) {
-  if (e instanceof DojahError && (e.status === 400 || e.status === 404)) {
+  if (e instanceof KycProviderError && (e.status === 400 || e.status === 404)) {
     return `We couldn't find a record for this ${method.toUpperCase()}. Check the number and try again.`;
   }
-  console.error("[kyc] provider error", e instanceof DojahError ? { status: e.status, message: e.message } : e);
+  console.error("[kyc] provider error", e instanceof KycProviderError ? { status: e.status, message: e.message } : e);
   return "The verification service is unavailable right now. Try again in a few minutes.";
 }
 
@@ -46,7 +46,7 @@ export async function saveProfileBasics(input: { country: string; phone: string 
 export async function lookupIdentity(input: { method: Method; value: string }): Promise<FormState<{ maskedPhone: string; otp: boolean }>> {
   const parsed = validId(input.method, input.value);
   if (!parsed.success) return { status: "error", fieldErrors: { id: parsed.error.issues[0]!.message } };
-  if (!live()) {
+  if (!(await live())) {
     await wait();
     // Demo values: BVN 22222222222, NIN 70123456789. Anything starting 000 fails.
     if (input.value.startsWith("000")) {
@@ -83,7 +83,7 @@ export async function submitDocument(input: { kind: "passport" | "drivers_licens
 const MAX_SELFIE_BYTES = 1_500_000;
 
 export async function submitLiveness(input: { imageDataUrl: string | null; method?: Method; value?: string }): Promise<FormState<{ accountNumber?: string }>> {
-  if (!live()) {
+  if (!(await live())) {
     await wait(1500);
     // Demo: no camera frame still passes so the screens work without a webcam.
     return { status: "success" };

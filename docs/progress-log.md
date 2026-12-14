@@ -57,3 +57,6 @@ A dated record of what was built each day of the one-week PaySplit build.
 - Deployed: frontend on Vercel (https://paysplit-two-peach.vercel.app), backend and Postgres on Railway
   (https://backend-production-016a9917.up.railway.app). Demo mode until the Supabase, Paystack and
   Dojah sandbox keys are added.
+- KYC provider is now pluggable. Added Youverify (NIN/BVN lookup and selfie match in one call),
+  because Dojah's sign-up needs a work email. Dojah still works via `KYC_PROVIDER=dojah`.
+- Branded Supabase email templates (`supabase/templates`), served logo at `/email-logo.png`.

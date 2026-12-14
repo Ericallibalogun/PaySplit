@@ -12,7 +12,11 @@ beforeEach(async () => {
   process.env.DOJAH_BASE_URL = "https://sandbox.dojah.io";
   process.env.PAYSTACK_SECRET_KEY = "sk_test_x";
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env.YOUVERIFY_SECRET_KEY;
+  delete process.env.KYC_PROVIDER;
+});
 afterAll(async () => {
   await (db.$client as unknown as { end: () => Promise<void> }).end();
 });
@@ -91,5 +95,40 @@ describe("kyc", () => {
     await provisionVirtualAccount(db, userId);
     expect(calls).toHaveLength(2);
     expect(await db.select().from(virtualAccounts).where(eq(virtualAccounts.userId, userId))).toHaveLength(1);
+  });
+
+  describe("youverify", () => {
+    beforeEach(() => {
+      process.env.YOUVERIFY_SECRET_KEY = "yv_test";
+    });
+
+    it("is preferred when its key is set, and KYC_PROVIDER can force Dojah", async () => {
+      const { kycProvider } = await import("@/server/kyc/provider");
+      expect((await kycProvider())?.name).toBe("youverify");
+      process.env.KYC_PROVIDER = "dojah";
+      expect((await kycProvider())?.name).toBe("dojah");
+    });
+
+    it("looks up a NIN and matches the selfie in one call", async () => {
+      const userId = await makeUser({ kyc: false });
+      const calls = stubFetch({
+        "/v2/api/identity/ng/nin": (body) => {
+          const withSelfie = Boolean((body as { validations?: unknown }).validations);
+          return [200, { success: true, data: { status: "found", firstName: "John", lastName: "Doe", mobile: "08012345678", ...(withSelfie ? { validations: { selfie: { selfieVerification: { match: true, confidenceLevel: 96 } } } } : {}) } }];
+        },
+      });
+      expect(await startIdCheck(db, userId, "nin", "12345678901")).toEqual({ maskedPhone: "*******78" });
+      expect(await completeLiveness(db, userId, "nin", "12345678901", "aGk=")).toEqual({ status: "approved" });
+      expect(calls[0]!.body).toMatchObject({ id: "12345678901", isSubjectConsent: true });
+      expect(calls[1]!.body).toMatchObject({ validations: { selfie: { image: "data:image/jpeg;base64,aGk=" } } });
+      const check = (await db.select().from(kycChecks).where(eq(kycChecks.userId, userId))).find((c) => c.method === "liveness");
+      expect(check?.result).toMatchObject({ provider: "youverify", match: true, confidence: 96 });
+    });
+
+    it("treats not_found as an unknown ID", async () => {
+      const userId = await makeUser({ kyc: false });
+      stubFetch({ "/v2/api/identity/ng/bvn": () => [200, { success: true, data: { status: "not_found" } }] });
+      await expect(startIdCheck(db, userId, "bvn", "00000000000")).rejects.toMatchObject({ status: 404 });
+    });
   });
 });
