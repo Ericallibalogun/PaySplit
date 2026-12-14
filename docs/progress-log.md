@@ -52,3 +52,5 @@ A dated record of what was built each day of the one-week PaySplit build.
 - 32 tests, including the backend's HTTP endpoints (signature check, secret-protected jobs, a signed
   salary webhook through to a sent payout, one manual split per month).
 - Deployment guide for Supabase, Railway, Vercel and Paystack in `docs/deploy.md`.
+- Database moved to Railway Postgres next to the backend (Railway Pro). The backend applies the
+  migrations on start, so a new database is ready on first deploy. Supabase is kept for Auth only.

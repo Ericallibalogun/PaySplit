@@ -3,12 +3,13 @@
 Splits incoming salary automatically into savings wallets and beneficiaries, on every pay cycle.
 Built for the Talent Nation Full Stack Engineer assessment.
 
-> Status: web UI built from the Figma "Web App design" page, running on mock data. Backend (Supabase, Paystack, Dojah) is next.
+> Status: web UI built from the Figma "Web App design" page; backend (ledger, split engine, Paystack, Dojah KYC) built and tested. Runs on demo data until the env vars are set.
 
 ## Stack
 
-Next.js (App Router, TypeScript, Tailwind) on Vercel · Supabase Postgres + Auth · Drizzle ORM ·
-Paystack test mode (dedicated virtual accounts, transfers) · Dojah sandbox (NIN/BVN + liveness) · Brevo email.
+Next.js (App Router, TypeScript, Tailwind) on Vercel · backend service (Hono on Node) and Postgres on
+Railway · Supabase Auth · Drizzle ORM · Paystack test mode (dedicated virtual accounts, transfers) ·
+Dojah sandbox (NIN/BVN + selfie liveness) · Vitest.
 
 ## Folder structure
 
@@ -49,7 +50,7 @@ npm run dev
 
 ## Deploy
 
-Frontend on Vercel, backend service (`src/backend`) on Railway, Supabase for Postgres and Auth, Paystack test mode, Dojah sandbox.
+Frontend on Vercel, backend service (`src/backend`) on Railway, Railway Postgres, Supabase Auth, Paystack test mode, Dojah sandbox.
 Step by step, including every environment variable: [docs/deploy.md](docs/deploy.md).
 
 ## UI status (mock data)
