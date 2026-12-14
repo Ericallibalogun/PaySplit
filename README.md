@@ -50,6 +50,9 @@ npm run dev
 
 ## Deploy
 
+- Live app: https://paysplit-two-peach.vercel.app
+- Backend: https://backend-production-016a9917.up.railway.app/health
+
 Frontend on Vercel, backend service (`src/backend`) on Railway, Railway Postgres, Supabase Auth, Paystack test mode, Dojah sandbox.
 Step by step, including every environment variable: [docs/deploy.md](docs/deploy.md).
 

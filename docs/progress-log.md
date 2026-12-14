@@ -54,3 +54,6 @@ A dated record of what was built each day of the one-week PaySplit build.
 - Deployment guide for Supabase, Railway, Vercel and Paystack in `docs/deploy.md`.
 - Database moved to Railway Postgres next to the backend (Railway Pro). The backend applies the
   migrations on start, so a new database is ready on first deploy. Supabase is kept for Auth only.
+- Deployed: frontend on Vercel (https://paysplit-two-peach.vercel.app), backend and Postgres on Railway
+  (https://backend-production-016a9917.up.railway.app). Demo mode until the Supabase, Paystack and
+  Dojah sandbox keys are added.

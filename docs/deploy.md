@@ -1,5 +1,8 @@
 # Deploying PaySplit
 
+Live (Dec 2026): frontend https://paysplit-two-peach.vercel.app · backend
+https://backend-production-016a9917.up.railway.app (`/health`).
+
 ```
  Browser ──> Vercel: Next.js app (screens, sign-in, KYC, wallets/rules/beneficiaries)
                 │  "Run split now" ──HTTPS + user's Supabase token──┐
@@ -26,8 +29,10 @@ that moves money runs only on Railway. Without env vars the Vercel app runs in d
 
 ## 2. Railway (database + backend)
 1. New Project → **Database → PostgreSQL**.
-2. In the same project: **New → GitHub Repo** → this repo. `railway.json` makes Railway build
-   `Dockerfile.backend` and health-check `/health`; no build settings to change.
+2. In the same project: **New → GitHub Repo** → this repo (or `railway up --service backend` from a
+   clone). Add the variable `RAILWAY_DOCKERFILE_PATH=Dockerfile.backend` so Railway builds the
+   backend image rather than the Next.js app. (`railway.json` says the same, but Railway did not
+   apply it to a CLI-created service.)
 3. Backend service → Variables:
 
    | Variable | Value |
@@ -38,13 +43,15 @@ that moves money runs only on Railway. Without env vars the Vercel app runs in d
    | `BACKEND_SECRET` | a random string, 16+ characters (protects `/jobs/*`) |
 
 4. Settings → Networking → **Generate Domain**. Railway sets `PORT` itself.
+   Postgres → Settings → Networking: enable the **TCP proxy** so Vercel can reach the database.
 5. On start the backend applies the database migrations (set `RUN_MIGRATIONS=false` to skip), so
    the empty Postgres is ready on the first deploy. Check `https://<railway domain>/health`
    returns `{"ok":true}` and the logs say `migrations up to date`.
 6. Postgres service → Variables: copy `DATABASE_PUBLIC_URL` for Vercel (step 3) and for local work.
 
 ## 3. Vercel (frontend)
-Import the GitHub repo (framework Next.js, defaults). Environment variables:
+Import the GitHub repo and make sure Framework Preset is **Next.js** (`vercel link` may rewrite
+`vercel.json` to a "services" setup; keep the repo's version). Environment variables:
 
 | Variable | Value |
 | --- | --- |
