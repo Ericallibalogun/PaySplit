@@ -47,6 +47,11 @@ npm install
 npm run dev
 ```
 
+## Deploy
+
+Vercel (whole app) + Supabase (Postgres and Auth) + Paystack test mode + Dojah sandbox.
+Step by step, including every environment variable: [docs/deploy.md](docs/deploy.md).
+
 ## UI status (mock data)
 
 Every screen reads through `src/server/data.ts` and writes through the server actions in
