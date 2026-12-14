@@ -58,9 +58,10 @@ Import the GitHub repo and make sure Framework Preset is **Next.js** (`vercel li
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
 | `DATABASE_URL` | Railway Postgres `DATABASE_PUBLIC_URL` |
 | `PAYSTACK_SECRET_KEY` | same test key (bank list, account-name lookup, opening the virtual account) |
-| `YOUVERIFY_SECRET_KEY` | Youverify workspace (cowork.youverify.co) → sandbox API key. Base URL defaults to `https://api.sandbox.youverify.co` |
+| `DIDIT_API_KEY` | Didit console (business.didit.me) → your application → API key. Used for KYC |
+| `YOUVERIFY_SECRET_KEY` | optional alternative: Youverify workspace (cowork.youverify.co) → sandbox API key. Base URL defaults to `https://api.sandbox.youverify.co` |
 | `DOJAH_APP_ID`, `DOJAH_SECRET_KEY` | optional alternative KYC provider (Dojah sign-up needs a work email) |
-| `KYC_PROVIDER` | optional: `youverify` or `dojah`; by default the first provider with keys set |
+| `KYC_PROVIDER` | optional: `didit`, `youverify` or `dojah`; by default the first provider with keys set (in that order) |
 | `BACKEND_URL` | the Railway domain, e.g. `https://paysplit-backend.up.railway.app` |
 | `APP_URL` | the Vercel production URL |
 
@@ -77,8 +78,7 @@ npm run backend:dev             # backend on :4000, reads .env.local
 
 ## 6. Smoke test
 1. Sign up and enter the emailed code.
-2. KYC: Youverify sandbox NIN or BVN `12345678901` (Dojah: BVN `22222222222`, NIN `70123456789`),
-   then a selfie. The dashboard shows the test-bank account.
+2. KYC: any 11-digit BVN or NIN with a Didit sandbox key (it returns a fixed match), then a selfie. The dashboard shows the test-bank account.
 3. Add income, a wallet, a beneficiary (Paystack resolves the account name) and a rule.
 4. In the Paystack dashboard (test mode), pay into the dedicated account. Railway logs show the
    webhook, the split and the beneficiary transfer; the dashboard updates.

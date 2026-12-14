@@ -1,6 +1,6 @@
 // KYC provider interface. PaySplit needs two calls from any provider: look an ID up, and match a selfie
-// against the photo on that ID. Pick one with KYC_PROVIDER=youverify|dojah; by default the first
-// provider whose keys are set wins (Youverify, then Dojah).
+// against the photo on that ID. Pick one with KYC_PROVIDER=didit|youverify|dojah; by default the first
+// provider whose keys are set wins (Didit, Youverify, then Dojah).
 import "server-only";
 
 export type IdMethod = "bvn" | "nin";
@@ -11,7 +11,7 @@ export type IdentityRecord = { firstName: string; lastName: string; phone: strin
 export type SelfieResult = { match: boolean; confidence: number | null; firstName: string; lastName: string };
 
 export interface KycProvider {
-  name: "youverify" | "dojah";
+  name: "didit" | "youverify" | "dojah";
   isConfigured(): boolean;
   /** Sandboxes return fixed test identities, so the name check against the profile is skipped there. */
   isSandbox(): boolean;
@@ -34,9 +34,10 @@ export function maskPhone(phone: string | null) {
 
 /** The configured KYC provider, or null (demo mode). */
 export async function kycProvider(): Promise<KycProvider | null> {
+  const { diditProvider } = await import("./didit");
   const { youverifyProvider } = await import("./youverify");
   const { dojahProvider } = await import("./dojah");
-  const all = [youverifyProvider, dojahProvider];
+  const all = [diditProvider, youverifyProvider, dojahProvider];
   const wanted = process.env.KYC_PROVIDER;
   if (wanted) return all.find((p) => p.name === wanted && p.isConfigured()) ?? null;
   return all.find((p) => p.isConfigured()) ?? null;

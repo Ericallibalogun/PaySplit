@@ -9,7 +9,7 @@ Built for the Talent Nation Full Stack Engineer assessment.
 
 Next.js (App Router, TypeScript, Tailwind) on Vercel · backend service (Hono on Node) and Postgres on
 Railway · Supabase Auth · Drizzle ORM · Paystack test mode (dedicated virtual accounts, transfers) ·
-Youverify sandbox (NIN/BVN + selfie match; Dojah supported as an alternative) · Vitest.
+Didit (NIN/BVN database check + passive liveness + face match; Youverify and Dojah supported as alternatives) · Vitest.
 
 ## Folder structure
 
@@ -53,7 +53,7 @@ npm run dev
 - Live app: https://paysplit-two-peach.vercel.app
 - Backend: https://backend-production-016a9917.up.railway.app/health
 
-Frontend on Vercel, backend service (`src/backend`) on Railway, Railway Postgres, Supabase Auth, Paystack test mode, Youverify sandbox for KYC.
+Frontend on Vercel, backend service (`src/backend`) on Railway, Railway Postgres, Supabase Auth, Paystack test mode, Didit for KYC.
 Step by step, including every environment variable: [docs/deploy.md](docs/deploy.md).
 
 ## UI status (mock data)

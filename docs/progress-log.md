@@ -60,3 +60,6 @@ A dated record of what was built each day of the one-week PaySplit build.
 - KYC provider is now pluggable. Added Youverify (NIN/BVN lookup and selfie match in one call),
   because Dojah's sign-up needs a work email. Dojah still works via `KYC_PROVIDER=dojah`.
 - Branded Supabase email templates (`supabase/templates`), served logo at `/email-logo.png`.
+- Youverify also needs a company email, so added Didit (accepts a personal email): NIN/BVN database
+  validation, passive liveness on the selfie, and a face match against the registry photo when one is
+  returned. Didit is now the default KYC provider; 40 tests.

@@ -15,6 +15,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.YOUVERIFY_SECRET_KEY;
+  delete process.env.DIDIT_API_KEY;
   delete process.env.KYC_PROVIDER;
 });
 afterAll(async () => {
@@ -26,7 +27,7 @@ function stubFetch(routes: Record<string, (body: unknown) => [number, unknown]>)
   const calls: { path: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", async (input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
     calls.push({ path: url.pathname, body });
     const h = routes[url.pathname];
     if (!h) throw new Error(`unexpected fetch ${url.pathname}`);
@@ -129,6 +130,54 @@ describe("kyc", () => {
       const userId = await makeUser({ kyc: false });
       stubFetch({ "/v2/api/identity/ng/bvn": () => [200, { success: true, data: { status: "not_found" } }] });
       await expect(startIdCheck(db, userId, "bvn", "00000000000")).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe("didit", () => {
+    beforeEach(() => {
+      process.env.DIDIT_API_KEY = "didit_test";
+      process.env.YOUVERIFY_SECRET_KEY = "yv_test";
+    });
+
+    const found = (photo?: string) => () =>
+      [200, { request_id: "r1", database_validation: { status: "Approved", match_type: "full_match", validations: [{ source_data: { first_name: "Ada", last_name: "Obi", phone_number: "08031234578", ...(photo ? { photo } : {}) } }] } }] as [number, unknown];
+
+    it("is preferred over the others when its key is set", async () => {
+      const { kycProvider } = await import("@/server/kyc/provider");
+      expect((await kycProvider())?.name).toBe("didit");
+    });
+
+    it("validates the BVN, then checks liveness and matches the selfie to the registry photo", async () => {
+      const userId = await makeUser({ kyc: false });
+      const calls = stubFetch({
+        "/v3/database-validation/": found("aWQ="),
+        "/v3/passive-liveness/": () => [200, { liveness: { status: "Approved", score: 91 } }],
+        "/v3/face-match/": () => [200, { face_match: { status: "Approved", score: 88 } }],
+      });
+      expect(await startIdCheck(db, userId, "bvn", "22222222222")).toEqual({ maskedPhone: "*******78" });
+      expect(await completeLiveness(db, userId, "bvn", "22222222222", "aGk=")).toEqual({ status: "approved" });
+      expect(calls[0]!.body).toMatchObject({ issuing_state: "NGA", bvn: "22222222222" });
+      expect(calls.map((c) => c.path)).toEqual(["/v3/database-validation/", "/v3/database-validation/", "/v3/passive-liveness/", "/v3/face-match/"]);
+      expect(calls[3]!.body).toBeInstanceOf(FormData);
+      const check = (await db.select().from(kycChecks).where(eq(kycChecks.userId, userId))).find((c) => c.method === "liveness");
+      expect(check?.result).toMatchObject({ provider: "didit", match: true, confidence: 88 });
+    });
+
+    it("rejects a failed liveness check without calling face match", async () => {
+      const userId = await makeUser({ kyc: false });
+      const calls = stubFetch({
+        "/v3/database-validation/": found("aWQ="),
+        "/v3/passive-liveness/": () => [200, { liveness: { status: "Declined", score: 12 } }],
+      });
+      expect(await completeLiveness(db, userId, "nin", "70123456789", "aGk=")).toEqual({ status: "rejected", reason: "no_match" });
+      expect(calls[0]!.body).toMatchObject({ national_id: "70123456789" });
+      expect(calls.some((c) => c.path === "/v3/face-match/")).toBe(false);
+    });
+
+    it("treats a declined database validation as an unknown ID", async () => {
+      const userId = await makeUser({ kyc: false });
+      stubFetch({ "/v3/database-validation/": () => [200, { database_validation: { status: "Declined", match_type: "no_match" } }] });
+      await expect(startIdCheck(db, userId, "nin", "00000000000")).rejects.toMatchObject({ status: 404 });
     });
   });
 });
