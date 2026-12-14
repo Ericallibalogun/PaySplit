@@ -5,6 +5,8 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
 import { kycChecks, users, virtualAccounts } from "@/server/db/schema";
 import { notify } from "@/server/notifications/notify";
+import { createHash } from "node:crypto";
+import { PaystackError } from "@/server/payments/paystack/client";
 import { createCustomer, createDedicatedAccount } from "@/server/payments/paystack/dedicated-accounts";
 import { KycProviderError, kycProvider, maskPhone, type IdMethod } from "./provider";
 
@@ -67,22 +69,41 @@ export async function provisionVirtualAccount(db: Db, userId: string) {
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!user || user.kycStatus !== "approved") throw new Error("KYC must be approved before opening an account");
   const customer = await createCustomer({ email: user.email, firstName: user.firstName, lastName: user.lastName, phone: user.phone });
-  const dva = await createDedicatedAccount(customer.customer_code);
-  const [row] = await db
-    .insert(virtualAccounts)
-    .values({
+  let values: typeof virtualAccounts.$inferInsert;
+  try {
+    const dva = await createDedicatedAccount(customer.customer_code);
+    values = { userId, customerCode: customer.customer_code, providerAccountId: String(dva.id), bankName: dva.bank.name, accountNumber: dva.account_number, accountName: dva.account_name };
+  } catch (e) {
+    if (!dvaUnavailable(e)) throw e;
+    // Paystack only enables Dedicated NUBAN per business on request. In test mode we still give the user an
+    // account record tied to their Paystack customer; salary is then paid in through Paystack test
+    // checkout, whose charge.success webhook carries the same customer code.
+    values = {
       userId,
       customerCode: customer.customer_code,
-      providerAccountId: String(dva.id),
-      bankName: dva.bank.name,
-      accountNumber: dva.account_number,
-      accountName: dva.account_name,
-    })
-    .onConflictDoNothing()
-    .returning();
+      provider: "paystack_checkout",
+      bankName: "Paystack Test (checkout)",
+      accountNumber: simulatedAccountNumber(userId),
+      accountName: `PAYSPLIT/${user.firstName} ${user.lastName}`.toUpperCase(),
+    };
+  }
+  const [row] = await db.insert(virtualAccounts).values(values).onConflictDoNothing().returning();
   return row ?? (await db.query.virtualAccounts.findFirst({ where: eq(virtualAccounts.userId, userId) }))!;
 }
 
 export async function latestKyc(db: Db, userId: string) {
   return db.query.kycChecks.findFirst({ where: eq(kycChecks.userId, userId), orderBy: desc(kycChecks.createdAt) });
+}
+
+/** Dedicated NUBAN not enabled for this Paystack business (test mode only), or switched off on purpose. */
+function dvaUnavailable(e: unknown) {
+  if (process.env.PAYSTACK_DVA === "off") return true;
+  const testKey = (process.env.PAYSTACK_SECRET_KEY ?? "").startsWith("sk_test_");
+  return testKey && e instanceof PaystackError && (e.status === 403 || e.status === 400) && /not available|dedicated nuban/i.test(e.message);
+}
+
+/** Stable 10-digit number for a test-mode account, prefixed 99 so it never looks like a real NUBAN. */
+export function simulatedAccountNumber(userId: string) {
+  const n = BigInt("0x" + createHash("sha256").update(userId).digest("hex").slice(0, 12)) % 100_000_000n;
+  return "99" + n.toString().padStart(8, "0");
 }

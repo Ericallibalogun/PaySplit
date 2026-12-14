@@ -63,3 +63,6 @@ A dated record of what was built each day of the one-week PaySplit build.
 - Youverify also needs a company email, so added Didit (accepts a personal email): NIN/BVN database
   validation, passive liveness on the selfie, and a face match against the registry photo when one is
   returned. Didit is now the default KYC provider; 40 tests.
+- Paystack hasn't enabled Dedicated NUBAN on the test business yet, so added a test-mode fallback: the
+  salary account is tied to the Paystack customer and salary is paid in through Paystack test checkout;
+  the same webhook records it and runs the split. 43 tests.

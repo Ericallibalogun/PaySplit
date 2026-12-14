@@ -67,7 +67,12 @@ Import the GitHub repo and make sure Framework Preset is **Next.js** (`vercel li
 
 ## 4. Paystack
 Settings → API Keys & Webhooks → Test Webhook URL: `https://<railway domain>/webhooks/paystack`.
-Test mode needs no business verification. Dedicated accounts use `preferred_bank: test-bank`.
+Dedicated accounts use `preferred_bank: test-bank`, but Paystack enables Dedicated NUBAN per business
+on request. Until it does (HTTP 403 "Dedicated NUBAN is not available for your business"), test mode
+falls back: KYC still creates the Paystack customer and a `99…` test account record, and the dashboard's
+**Pay in salary (test)** opens Paystack test checkout (card 4084 0840 8408 4081, CVV 408, PIN 0000,
+OTP 123456). Its `charge.success` webhook is matched by customer code and runs the split exactly like a
+transfer into the dedicated account. `PAYSTACK_DVA=off` forces this mode.
 
 ## 5. Run locally
 ```bash

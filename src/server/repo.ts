@@ -70,7 +70,15 @@ export async function dbVirtualAccount(userId: string): Promise<VirtualAccount |
   const va = await db.query.virtualAccounts.findFirst({ where: eq(s.virtualAccounts.userId, userId) });
   if (!va) return null;
   const b = await userBalances(db, userId);
-  return { bankName: va.bankName, accountNumber: va.accountNumber, accountName: va.accountName, balance: Number(b.collection) };
+  const testMode = (process.env.PAYSTACK_SECRET_KEY ?? "").startsWith("sk_test_");
+  const user = testMode ? await db.query.users.findFirst({ where: eq(s.users.id, userId), columns: { monthlySalary: true } }) : undefined;
+  return {
+    bankName: va.bankName,
+    accountNumber: va.accountNumber,
+    accountName: va.accountName,
+    balance: Number(b.collection),
+    testFunding: testMode ? { simulated: va.provider === "paystack_checkout", suggestedAmount: Number(user?.monthlySalary ?? 65_000_000n) } : undefined,
+  };
 }
 
 export async function dbWallets(userId: string, id?: string): Promise<Wallet[]> {

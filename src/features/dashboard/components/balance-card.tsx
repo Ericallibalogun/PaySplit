@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Eye, EyeOff } from "lucide-react";
-import { Button, Modal } from "@/components/ui";
+import { Banknote, Copy, Eye, EyeOff } from "lucide-react";
+import { Button, Input, Modal } from "@/components/ui";
 import { useToast } from "@/components/feedback";
 import { formatNaira } from "@/lib/money";
 import type { VirtualAccount } from "@/lib/types";
 import { openVirtualAccount } from "@/features/kyc/actions";
+import { startTestSalaryPayment } from "@/features/payments/actions";
 
 /** Salary account balance with hide toggle and the "account details" modal. */
 export function BalanceCard({ account, holder, verified = false }: { account: VirtualAccount | null; holder: string; verified?: boolean }) {
@@ -16,6 +17,10 @@ export function BalanceCard({ account, holder, verified = false }: { account: Vi
   const toast = useToast();
   const router = useRouter();
   const [opening, startOpening] = useTransition();
+  const [funding, setFunding] = useState(false);
+  const [amount, setAmount] = useState(account?.testFunding ? String(account.testFunding.suggestedAmount / 100) : "");
+  const [amountError, setAmountError] = useState<string>();
+  const [paying, startPaying] = useTransition();
   const balance = account?.balance ?? 0;
 
   return (
@@ -34,6 +39,14 @@ export function BalanceCard({ account, holder, verified = false }: { account: Vi
             <button type="button" className="text-brand-500 hover:underline" onClick={() => setOpen(true)}>
               View Account Details
             </button>
+            {account.testFunding ? (
+              <>
+                {" "}·{" "}
+                <button type="button" className="text-brand-500 hover:underline" onClick={() => setFunding(true)}>
+                  Pay in salary (test)
+                </button>
+              </>
+            ) : null}
           </>
         ) : verified ? (
           <>
@@ -57,6 +70,41 @@ export function BalanceCard({ account, holder, verified = false }: { account: Vi
           "Complete KYC to get your dedicated salary account."
         )}
       </p>
+
+      {account?.testFunding ? (
+        <Modal
+          open={funding}
+          onClose={() => setFunding(false)}
+          title="Pay in a test salary"
+          description={
+            account.testFunding.simulated
+              ? "Paystack hasn't enabled dedicated accounts for this test business, so salary is paid in through Paystack's test checkout instead. Use test card 4084 0840 8408 4081, any future expiry, CVV 408, PIN 0000, OTP 123456."
+              : "Opens Paystack's test checkout. Use test card 4084 0840 8408 4081, any future expiry, CVV 408, PIN 0000, OTP 123456."
+          }
+          size="sm"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const kobo = Math.round(Number(amount.replace(/[^\d.]/g, "")) * 100);
+              startPaying(async () => {
+                setAmountError(undefined);
+                const r = await startTestSalaryPayment({ amount: kobo });
+                if (r.status === "success" && r.data) window.location.assign(r.data.url);
+                else if (r.status === "error") {
+                  if (r.fieldErrors?.amount) setAmountError(r.fieldErrors.amount);
+                  else toast({ tone: "error", message: r.message ?? "Couldn't start the payment" });
+                }
+              });
+            }}
+          >
+            <Input label="Amount (₦)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={amountError} />
+            <Button type="submit" className="mt-5" block loading={paying} icon={<Banknote className="size-4" />}>
+              Continue to Paystack
+            </Button>
+          </form>
+        </Modal>
+      ) : null}
 
       {account ? (
         <Modal open={open} onClose={() => setOpen(false)} title="Salary account details" description="Give these details to your employer's payroll team. Any salary paid here is split by your rules." size="sm">

@@ -81,7 +81,9 @@ async function dispatch(db: Db, event: string, data: Record<string, unknown>): P
         : undefined) ??
       (c.customer?.customer_code ? await db.query.virtualAccounts.findFirst({ where: eq(virtualAccounts.customerCode, c.customer.customer_code) }) : undefined);
     if (!account) return { status: "ignored", detail: "no PaySplit virtual account for this charge" };
-    const res = await recordPayIn(db, { userId: account.userId, amount: BigInt(c.amount), providerReference: c.reference, sender: c.authorization?.sender_name ?? undefined });
+    const viaCheckout = c.channel !== undefined && c.channel !== "dedicated_nuban";
+    const sender = c.authorization?.sender_name ?? (viaCheckout ? "Paystack test checkout" : undefined);
+    const res = await recordPayIn(db, { userId: account.userId, amount: BigInt(c.amount), providerReference: c.reference, sender });
     return { status: "processed", detail: res.split ? `pay-in recorded, split ${res.split.status}` : "pay-in recorded" };
   }
 

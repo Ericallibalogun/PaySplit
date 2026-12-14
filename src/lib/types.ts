@@ -25,6 +25,8 @@ export type VirtualAccount = {
   accountNumber: string;
   accountName: string;
   balance: Kobo; // unallocated / spend balance
+  /** Test mode without Paystack Dedicated NUBAN: salary is paid in through Paystack test checkout. */
+  testFunding?: { simulated: boolean; suggestedAmount: Kobo };
 };
 
 export type WalletCategory = "savings" | "emergency" | "rent" | "investment" | "travel" | "education" | "other";

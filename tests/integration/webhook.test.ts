@@ -59,4 +59,12 @@ describe("paystack webhook", () => {
     expect(await handlePaystackEvent(db, charge("0000000000", 100))).toMatchObject({ status: "ignored" });
     expect(await handlePaystackEvent(db, JSON.stringify({ event: "transfer.success", data: { id: 1, reference: "ps_unknown_1" } }))).toMatchObject({ status: "ignored" });
   });
+
+  it("credits a test-checkout card payment to the account with the same Paystack customer", async () => {
+    const userId = await makeUser();
+    await db.insert(virtualAccounts).values({ userId, customerCode: "CUS_card", provider: "paystack_checkout", bankName: "Paystack Test (checkout)", accountNumber: "9912345678", accountName: "PAYSPLIT/TEST USER" });
+    const body = JSON.stringify({ event: "charge.success", data: { id: 77, reference: "T_card_1", amount: 5_000_000, status: "success", channel: "card", customer: { customer_code: "CUS_card", email: "x@y.z" }, authorization: { channel: "card" } } });
+    expect(await handlePaystackEvent(db, body)).toMatchObject({ status: "processed" });
+    expect((await userBalances(db, userId)).collection).toBe(5_000_000n);
+  });
 });

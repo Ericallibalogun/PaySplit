@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kycChecks, users, virtualAccounts } from "@/server/db/schema";
-import { completeLiveness, namesMatch, provisionVirtualAccount, startIdCheck } from "@/server/kyc/kyc";
+import { completeLiveness, namesMatch, provisionVirtualAccount, simulatedAccountNumber, startIdCheck } from "@/server/kyc/kyc";
 import { makeUser, resetDb, testDb } from "./helpers";
 
 const db = testDb();
@@ -96,6 +96,26 @@ describe("kyc", () => {
     await provisionVirtualAccount(db, userId);
     expect(calls).toHaveLength(2);
     expect(await db.select().from(virtualAccounts).where(eq(virtualAccounts.userId, userId))).toHaveLength(1);
+  });
+
+  it("falls back to a checkout-funded test account when Paystack hasn't enabled Dedicated NUBAN", async () => {
+    const userId = await makeUser();
+    stubFetch({
+      "/customer": () => [200, { status: true, data: { id: 1, customer_code: "CUS_nodva" } }],
+      "/dedicated_account": () => [403, { status: false, message: "Dedicated NUBAN is not available for your business" }],
+    });
+    const va = await provisionVirtualAccount(db, userId);
+    expect(va).toMatchObject({ provider: "paystack_checkout", customerCode: "CUS_nodva", accountNumber: simulatedAccountNumber(userId) });
+    expect(va.accountNumber).toMatch(/^99\d{8}$/);
+  });
+
+  it("does not hide other Paystack errors behind the fallback", async () => {
+    const userId = await makeUser();
+    stubFetch({
+      "/customer": () => [200, { status: true, data: { id: 1, customer_code: "CUS_err" } }],
+      "/dedicated_account": () => [500, { status: false, message: "Internal error" }],
+    });
+    await expect(provisionVirtualAccount(db, userId)).rejects.toThrow(/Internal error/);
   });
 
   describe("youverify", () => {
