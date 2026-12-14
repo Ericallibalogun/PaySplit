@@ -20,7 +20,7 @@ export type BackendDeps = {
   db: () => Db;
   transfers: TransferProvider;
   /** Resolves a Supabase access token to a user id, or null when invalid. */
-  verifyUser: (token: string) => Promise<string | null>;
+  verifyUser: ((token: string) => Promise<string | null>) | null;
   secrets: { paystack: () => string; jobs: () => string };
 };
 
@@ -49,8 +49,10 @@ export function createBackend(deps: BackendDeps) {
   app.get("/health", (c) => c.json({ ok: true }));
 
   app.post("/webhooks/paystack", async (c) => {
+    const secret = deps.secrets.paystack();
+    if (!secret) return c.json({ error: "paystack not configured" }, 503);
     const raw = await c.req.text();
-    if (!verifyPaystackSignature(raw, c.req.header("x-paystack-signature") ?? null, deps.secrets.paystack())) {
+    if (!verifyPaystackSignature(raw, c.req.header("x-paystack-signature") ?? null, secret)) {
       return c.json({ error: "invalid signature" }, 401);
     }
     const db = deps.db();
@@ -66,6 +68,7 @@ export function createBackend(deps: BackendDeps) {
   });
 
   app.post("/splits/run", async (c) => {
+    if (!deps.verifyUser) return c.json({ error: "auth not configured" }, 503);
     const token = c.req.header("authorization")?.replace(/^Bearer /, "");
     const userId = token ? await deps.verifyUser(token) : null;
     if (!userId) return c.json({ error: "unauthorized" }, 401);

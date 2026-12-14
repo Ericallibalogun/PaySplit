@@ -69,6 +69,14 @@ describe("backend service", () => {
     expect(await db.select().from(splitRuns).where(eq(splitRuns.userId, userId))).toHaveLength(1);
   });
 
+  it("refuses webhooks and manual splits when their keys are missing", async () => {
+    const bare = createBackend({ db: () => db, transfers, verifyUser: null, secrets: { paystack: () => "", jobs: () => JOBS } });
+    const body = "{}";
+    const forged = { "x-paystack-signature": createHmac("sha512", "").update(body).digest("hex") };
+    expect((await bare.request("/webhooks/paystack", { method: "POST", body, headers: forged })).status).toBe(503);
+    expect((await bare.request("/splits/run", { method: "POST", headers: { authorization: "Bearer user:x" } })).status).toBe(503);
+  });
+
   it("works out the Lagos day across the UTC midnight boundary", () => {
     expect(lagosDay(new Date("2026-12-31T23:30:00Z"))).toEqual({ day: 1, daysInMonth: 31 }); // already 1 Jan in Lagos
     expect(lagosDay(new Date("2027-02-10T12:00:00Z"))).toEqual({ day: 10, daysInMonth: 28 });
