@@ -66,3 +66,9 @@ A dated record of what was built each day of the one-week PaySplit build.
 - Paystack hasn't enabled Dedicated NUBAN on the test business yet, so added a test-mode fallback: the
   salary account is tied to the Paystack customer and salary is paid in through Paystack test checkout;
   the same webhook records it and runs the split. 43 tests.
+
+## Tue 15 Dec 2026: live fixes and submission docs
+- Didit BVN checks need the selfie in the same request; Nigerian checks need the profile name.
+- Fixed a dialog left open in a hidden route that froze the page after KYC.
+- Fixed the Paystack key on Vercel and made pasted keys tolerant of stray spaces and quotes.
+- README, tool-choice writeup and architecture notes completed for submission.
