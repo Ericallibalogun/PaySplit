@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { DashboardView } from "@/features/dashboard/components/dashboard-view";
 import { DashboardSkeleton } from "@/features/dashboard/components/dashboard-skeleton";
 import { parseScenario } from "@/server/data";
+import { confirmTestSalaryPayment } from "@/features/payments/actions";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -17,7 +18,9 @@ export default function Page({ searchParams }: PageProps<"/dashboard">) {
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/dashboard">["searchParams"] }) {
-  const { demo } = await searchParams;
+  const { demo, reference } = await searchParams;
+  // Back from Paystack test checkout: confirm the charge so the split shows without waiting on the webhook.
+  if (typeof reference === "string") await confirmTestSalaryPayment(reference);
   await io(); // greeting and date are per-request
   return <DashboardView scenario={parseScenario(demo)} now={new Date()} />;
 }
