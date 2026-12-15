@@ -8,6 +8,8 @@ export type IdMethod = "bvn" | "nin";
 /** The fields PaySplit uses from an ID record. Nothing else from the response is kept. */
 export type IdentityRecord = { firstName: string; lastName: string; phone: string | null };
 
+export type Person = { firstName: string; lastName: string };
+
 export type SelfieResult = { match: boolean; confidence: number | null; firstName: string; lastName: string };
 
 export interface KycProvider {
@@ -15,14 +17,20 @@ export interface KycProvider {
   isConfigured(): boolean;
   /** Sandboxes return fixed test identities, so the name check against the profile is skipped there. */
   isSandbox(): boolean;
-  lookupId(method: IdMethod, value: string): Promise<IdentityRecord>;
+  /** `person` is the profile name; some registries (Didit for Nigeria) need it to run the check. */
+  lookupId(method: IdMethod, value: string, person: Person): Promise<IdentityRecord>;
   /** `selfie` is base64 JPEG without the data: prefix. */
-  verifySelfie(method: IdMethod, value: string, selfie: string): Promise<SelfieResult>;
+  verifySelfie(method: IdMethod, value: string, selfie: string, person: Person): Promise<SelfieResult>;
 }
 
-/** Provider HTTP error. 400/404 mean "no such ID"; anything else is an outage. */
+/** Provider error. `kind` tells the UI what to say: no such ID, our request was rejected, or an outage. */
 export class KycProviderError extends Error {
-  constructor(message: string, readonly status: number, readonly body: unknown) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly body: unknown,
+    readonly kind: "not_found" | "rejected" | "unavailable" = status === 404 ? "not_found" : status === 400 || status === 422 ? "rejected" : "unavailable",
+  ) {
     super(message);
   }
 }

@@ -26,7 +26,9 @@ export function namesMatch(user: { firstName: string; lastName: string }, id: { 
 }
 
 export async function startIdCheck(db: Db, userId: string, method: IdMethod, value: string) {
-  const rec = await (await provider()).lookupId(method, value);
+  const user = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { firstName: true, lastName: true } });
+  if (!user) throw new Error("user not found");
+  const rec = await (await provider()).lookupId(method, value, user);
   await db.insert(kycChecks).values({ userId, method, idLast4: last4(value), status: "pending", result: { stage: "lookup", found: true } });
   await db.update(users).set({ kycStatus: "pending", kycTier: 1 }).where(and(eq(users.id, userId), eq(users.kycStatus, "not_started")));
   return { maskedPhone: maskPhone(rec.phone) };
@@ -38,7 +40,7 @@ export async function completeLiveness(db: Db, userId: string, method: IdMethod,
   const user = await db.query.users.findFirst({ where: eq(users.id, userId) });
   if (!user) throw new Error("user not found");
   const p = await provider();
-  const r = await p.verifySelfie(method, value, selfieBase64);
+  const r = await p.verifySelfie(method, value, selfieBase64, user);
   // Sandboxes return fixed test identities, so the name check only applies against a live provider.
   const nameOk = p.isSandbox() || namesMatch(user, r);
   const approved = r.match && nameOk;

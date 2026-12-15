@@ -176,7 +176,7 @@ describe("kyc", () => {
       });
       expect(await startIdCheck(db, userId, "bvn", "22222222222")).toEqual({ maskedPhone: "*******78" });
       expect(await completeLiveness(db, userId, "bvn", "22222222222", "aGk=")).toEqual({ status: "approved" });
-      expect(calls[0]!.body).toMatchObject({ issuing_state: "NGA", bvn: "22222222222" });
+      expect(calls[0]!.body).toMatchObject({ issuing_state: "NGA", bvn: "22222222222", first_name: "Test", last_name: "User" });
       expect(calls.map((c) => c.path)).toEqual(["/v3/database-validation/", "/v3/database-validation/", "/v3/passive-liveness/", "/v3/face-match/"]);
       expect(calls[3]!.body).toBeInstanceOf(FormData);
       const check = (await db.select().from(kycChecks).where(eq(kycChecks.userId, userId))).find((c) => c.method === "liveness");
@@ -190,7 +190,7 @@ describe("kyc", () => {
         "/v3/passive-liveness/": () => [200, { liveness: { status: "Declined", score: 12 } }],
       });
       expect(await completeLiveness(db, userId, "nin", "70123456789", "aGk=")).toEqual({ status: "rejected", reason: "no_match" });
-      expect(calls[0]!.body).toMatchObject({ national_id: "70123456789" });
+      expect(calls[0]!.body).toMatchObject({ services: ["nga_national_id"], national_id: "70123456789", first_name: "Test", last_name: "User" });
       expect(calls.some((c) => c.path === "/v3/face-match/")).toBe(false);
     });
 

@@ -5,7 +5,7 @@
 //                         registry returned the ID photo. Otherwise liveness + database match decide.
 // Sandbox keys return static Approved / full_match payloads (no registry calls, no billing).
 import "server-only";
-import { KycProviderError, type IdMethod, type KycProvider } from "./provider";
+import { KycProviderError, type IdMethod, type KycProvider, type Person } from "./provider";
 
 const BASE = () => (process.env.DIDIT_BASE_URL ?? "https://verification.didit.me").replace(/\/$/, "");
 
@@ -19,7 +19,12 @@ async function call<T>(path: string, body: FormData | Record<string, unknown>): 
     cache: "no-store",
   });
   const json = (await res.json().catch(() => null)) as (T & { detail?: string; message?: string }) | null;
-  if (!res.ok || !json) throw new KycProviderError(json?.detail ?? json?.message ?? `Didit ${res.status}`, res.status, json);
+  if (!res.ok || !json) {
+    const j = json as { detail?: string; message?: string; error?: unknown; fields_required_by?: unknown } | null;
+    // Didit error bodies name fields and services, never the submitted values.
+    console.error("[kyc:didit]", path, res.status, JSON.stringify({ detail: j?.detail, error: j?.error, fields_required_by: j?.fields_required_by }).slice(0, 500));
+    throw new KycProviderError(j?.detail ?? j?.message ?? `Didit ${res.status}`, res.status, json);
+  }
   return json;
 }
 
@@ -40,8 +45,14 @@ function sourceData(r: DbValidation): Record<string, unknown> {
   return list.find((x) => x?.source_data)?.source_data ?? {};
 }
 
-async function validate(method: IdMethod, value: string) {
-  const r = await call<DbValidation>("/v3/database-validation/", { issuing_state: "NGA", ...(method === "bvn" ? { bvn: value } : { national_id: value }) });
+// Nigeria needs the person's name alongside the number (the registry matches on it).
+async function validate(method: IdMethod, value: string, person: Person) {
+  const r = await call<DbValidation>("/v3/database-validation/", {
+    issuing_state: "NGA",
+    ...(method === "bvn" ? { bvn: value } : { services: ["nga_national_id"], national_id: value }),
+    first_name: person.firstName,
+    last_name: person.lastName,
+  });
   const dv = r.database_validation;
   if (dv?.status === "Declined" || dv?.match_type === "no_match") throw new KycProviderError("ID not found", 404, null);
   const src = sourceData(r);
@@ -63,13 +74,13 @@ export const diditProvider: KycProvider = {
   // Didit has no separate sandbox host: the key decides. DIDIT_SANDBOX=false marks a live key.
   isSandbox: () => process.env.DIDIT_SANDBOX !== "false",
 
-  async lookupId(method, value) {
-    const { firstName, lastName, phone } = await validate(method, value);
+  async lookupId(method, value, person) {
+    const { firstName, lastName, phone } = await validate(method, value, person);
     return { firstName, lastName, phone };
   },
 
-  async verifySelfie(method, value, selfie) {
-    const id = await validate(method, value);
+  async verifySelfie(method, value, selfie, person) {
+    const id = await validate(method, value, person);
 
     const live = new FormData();
     live.append("user_image", imageFile(selfie), "selfie.jpg");

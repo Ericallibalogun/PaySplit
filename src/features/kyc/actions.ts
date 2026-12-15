@@ -23,10 +23,13 @@ function validId(method: Method, value: string) {
 }
 
 function providerMessage(e: unknown, method: Method) {
-  if (e instanceof KycProviderError && (e.status === 400 || e.status === 404)) {
+  if (e instanceof KycProviderError && e.kind === "not_found") {
     return `We couldn't find a record for this ${method.toUpperCase()}. Check the number and try again.`;
   }
-  console.error("[kyc] provider error", e instanceof KycProviderError ? { status: e.status, message: e.message } : e);
+  console.error("[kyc] provider error", e instanceof KycProviderError ? { status: e.status, kind: e.kind, message: e.message } : e);
+  if (e instanceof KycProviderError && e.kind === "rejected") {
+    return `We couldn't check this ${method.toUpperCase()} right now. Make sure your first and last name in Settings match your ID, then try again.`;
+  }
   return "The verification service is unavailable right now. Try again in a few minutes.";
 }
 
