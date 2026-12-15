@@ -1,5 +1,6 @@
 // Entry point for the Railway service: `npm run backend:start`.
 // Serves the HTTP API and runs the background jobs on timers, so no external cron is needed.
+import { cleanEnv } from "@/lib/env";
 import { serve } from "@hono/node-server";
 import { createClient } from "@supabase/supabase-js";
 import { getDb } from "@/server/db/client";
@@ -30,7 +31,7 @@ const app = createBackend({
   db: getDb,
   transfers: paystackTransfers,
   verifyUser: supabase ? async (token) => (await supabase.auth.getUser(token)).data.user?.id ?? null : null,
-  secrets: { paystack: () => process.env.PAYSTACK_SECRET_KEY ?? "", jobs: () => process.env.BACKEND_SECRET! },
+  secrets: { paystack: () => cleanEnv("PAYSTACK_SECRET_KEY") ?? "", jobs: () => process.env.BACKEND_SECRET! },
 });
 
 async function main() {

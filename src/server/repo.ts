@@ -1,3 +1,4 @@
+import { isPaystackTestMode } from "@/lib/env";
 import "server-only";
 // Database-backed reads for the signed-in user, returning the same view models as the mock fixtures.
 // Every query is scoped to `userId`; nothing here trusts an id from the client without that scope.
@@ -70,7 +71,7 @@ export async function dbVirtualAccount(userId: string): Promise<VirtualAccount |
   const va = await db.query.virtualAccounts.findFirst({ where: eq(s.virtualAccounts.userId, userId) });
   if (!va) return null;
   const b = await userBalances(db, userId);
-  const testMode = (process.env.PAYSTACK_SECRET_KEY ?? "").startsWith("sk_test_");
+  const testMode = isPaystackTestMode();
   const user = testMode ? await db.query.users.findFirst({ where: eq(s.users.id, userId), columns: { monthlySalary: true } }) : undefined;
   return {
     bankName: va.bankName,

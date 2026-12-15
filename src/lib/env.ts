@@ -13,7 +13,16 @@ const schema = z.object({
 export type ServerEnv = z.infer<typeof schema>;
 
 export function env<K extends keyof ServerEnv>(key: K): ServerEnv[K] {
-  const parsed = schema.shape[key].safeParse(process.env[key]);
+  const parsed = schema.shape[key].safeParse(cleanEnv(key));
   if (!parsed.success) throw new Error(`Environment variable ${key} is missing or invalid`);
   return parsed.data as ServerEnv[K];
 }
+
+/** process.env value without the stray spaces, newlines and quotes that come along when a key is pasted. */
+export function cleanEnv(key: string): string | undefined {
+  const v = process.env[key]?.trim().replace(/^["']|["']$/g, "").trim();
+  return v || undefined;
+}
+
+/** True when the Paystack key is a test key (enables test-only flows such as checkout salary funding). */
+export const isPaystackTestMode = () => (cleanEnv("PAYSTACK_SECRET_KEY") ?? "").startsWith("sk_test_");

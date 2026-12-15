@@ -1,5 +1,6 @@
 // KYC service: records each attempt (last 4 digits only), approves the user after a
 // selfie match, then opens their Paystack dedicated virtual account.
+import { isPaystackTestMode } from "@/lib/env";
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/server/db/client";
@@ -100,7 +101,7 @@ export async function latestKyc(db: Db, userId: string) {
 /** Dedicated NUBAN not enabled for this Paystack business (test mode only), or switched off on purpose. */
 function dvaUnavailable(e: unknown) {
   if (process.env.PAYSTACK_DVA === "off") return true;
-  const testKey = (process.env.PAYSTACK_SECRET_KEY ?? "").startsWith("sk_test_");
+  const testKey = isPaystackTestMode();
   return testKey && e instanceof PaystackError && (e.status === 403 || e.status === 400) && /not available|dedicated nuban/i.test(e.message);
 }
 

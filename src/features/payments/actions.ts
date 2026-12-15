@@ -1,6 +1,7 @@
 "use server";
 
 // Test-mode salary funding through Paystack Checkout. Only available with a sk_test_ key.
+import { isPaystackTestMode } from "@/lib/env";
 import { eq } from "drizzle-orm";
 import type { FormState } from "@/lib/form";
 import { requireUserId } from "@/server/auth/session";
@@ -13,7 +14,7 @@ const MIN = 100_00; // ₦100
 const MAX = 50_000_000_00; // ₦50m
 
 export async function startTestSalaryPayment(input: { amount: number }): Promise<FormState<{ url: string }>> {
-  if (!isBackendConfigured() || !(process.env.PAYSTACK_SECRET_KEY ?? "").startsWith("sk_test_")) {
+  if (!isBackendConfigured() || !isPaystackTestMode()) {
     return { status: "error", message: "Test payments are only available in Paystack test mode." };
   }
   if (!Number.isInteger(input.amount) || input.amount < MIN || input.amount > MAX) {
