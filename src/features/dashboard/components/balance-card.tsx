@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Banknote, Copy, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Modal } from "@/components/ui";
-import { useToast } from "@/components/feedback";
+import { LogoOverlay, useToast } from "@/components/feedback";
 import { formatNaira } from "@/lib/money";
 import type { VirtualAccount } from "@/lib/types";
 import { openVirtualAccount } from "@/features/kyc/actions";
@@ -25,6 +25,7 @@ export function BalanceCard({ account, holder, verified = false }: { account: Vi
 
   return (
     <div className="flex flex-col justify-center py-2">
+      {paying ? <LogoOverlay label="Opening Paystack checkout…" /> : opening ? <LogoOverlay label="Opening your salary account…" /> : null}
       <p className="text-sm text-gray-700">Salary Account Balance</p>
       <div className="mt-2 flex items-center gap-3">
         <p className="text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums">{hidden ? "₦ ••••••" : formatNaira(balance).replace(/\.00$/, ".00")}</p>

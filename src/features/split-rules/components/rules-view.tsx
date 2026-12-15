@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { Landmark, Pause, PlayCircle, Pencil, PiggyBank, Play, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card, MobileList, MobileRow, Modal, Pagination, SearchBox, Segmented, StackedBar, Table, TableCard, Td, Th, usePaged } from "@/components/ui";
-import { ConfirmDialog, EmptyState, SuccessDialog, useToast } from "@/components/feedback";
+import { ConfirmDialog, EmptyState, LogoOverlay, SuccessDialog, useToast } from "@/components/feedback";
 import { formatBps, formatNaira, toBps } from "@/lib/money";
 import type { Beneficiary, SplitRule, Wallet } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
@@ -78,6 +78,7 @@ export function RulesView({
 
   return (
     <>
+      {splitting ? <LogoOverlay label="Running your split…" /> : null}
       <Card className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div>

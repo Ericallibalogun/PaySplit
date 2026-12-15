@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Camera, ChevronLeft, ChevronRight, CloudUpload, FileCheck2, RefreshCcw } from "lucide-react";
 import { Alert, Button, ChoiceCard, Input, LinkButton, Modal, OtpInput, Segmented, Select, VerticalStepper } from "@/components/ui";
 import { SuccessBadge } from "@/components/feedback/success-dialog";
+import { LogoOverlay } from "@/components/feedback";
 import { cn } from "@/lib/utils";
 import { confirmIdentityOtp, lookupIdentity, saveProfileBasics, submitDocument, submitLiveness } from "../actions";
 
@@ -170,6 +171,7 @@ function IdentityStep({ onFound, onDone }: { onFound: (id: Identity, r: { masked
         submit();
       }}
     >
+      {pending ? <LogoOverlay label={region === "intl" ? "Submitting your document…" : `Checking your ${method.toUpperCase()}…`} /> : null}
       <StepTitle title="Select Verification Region" subtitle="Provide government identification credentials corresponding to your country." />
       <div className="grid gap-3 sm:grid-cols-2">
         <ChoiceCard name="region" value="ng" checked={region === "ng"} onChange={() => setRegion("ng")} title="Nigeria Identity" description="BVN + NIN" />
@@ -332,6 +334,7 @@ function LivenessStep({ identity, onApproved }: { identity: Identity | null; onA
 
   return (
     <div className="flex flex-1 flex-col">
+      {pending ? <LogoOverlay label="Verifying your identity…" /> : null}
       <StepTitle title="Biometric Liveness Verification" subtitle="Ensure you are in good lighting. Look directly into the camera frame." />
       <div className="relative flex h-64 items-center justify-center overflow-hidden rounded-2xl bg-gray-100">
         <div className={cn("relative size-52 overflow-hidden rounded-full border-4 bg-gray-200", shot ? "border-success" : "border-brand-400")}>

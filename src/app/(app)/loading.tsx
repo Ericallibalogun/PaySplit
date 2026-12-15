@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/feedback";
+import { LogoLoader } from "@/components/feedback";
 
 export default function Loading() {
-  return <PageSkeleton />;
+  return <LogoLoader className="min-h-[60vh]" />;
 }

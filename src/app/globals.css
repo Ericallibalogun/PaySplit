@@ -60,6 +60,16 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
 
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-logo-pulse: logo-pulse 1.2s ease-in-out infinite;
+  --animate-logo-ring: logo-ring 1.2s ease-out infinite;
+  @keyframes logo-pulse {
+    0%, 100% { transform: scale(0.92); opacity: 0.85; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+  @keyframes logo-ring {
+    0% { transform: scale(0.8); opacity: 0.45; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
   @keyframes shimmer {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
