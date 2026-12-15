@@ -7,6 +7,7 @@
 // Every transition posts with a reference derived from the payout reference, so a replayed
 // webhook or a sweep that races a webhook cannot post twice.
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { isPaystackTestMode } from "@/lib/env";
 import type { Db } from "@/server/db/client";
 import { beneficiaries, payouts } from "@/server/db/schema";
 import { ensureUserAccounts, externalAccount, postEntry } from "@/server/ledger/post-entry";
@@ -33,6 +34,11 @@ export async function sendPayout(db: Db, provider: TransferProvider, payoutId: s
   if (!p) return "skipped";
 
   const ben = await db.query.beneficiaries.findFirst({ where: eq(beneficiaries.id, p.beneficiaryId) });
+  if (ben && !ben.recipientCode && isPaystackTestMode()) {
+    // Test mode only: Paystack's sandbox couldn't create a recipient (daily lookup limit), so simulate the transfer.
+    await applyTransferOutcome(db, p.reference, "success");
+    return "success";
+  }
   if (!ben?.recipientCode) {
     await applyTransferOutcome(db, p.reference, "failed", { error: "Beneficiary has no transfer recipient" });
     return "failed";

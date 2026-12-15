@@ -63,7 +63,14 @@ export async function saveBeneficiary(input: BeneficiaryInput & { id?: string })
     const { createRecipient, listBanks } = await import("@/server/payments/paystack/transfers");
     try {
       accountName = await lookupName(d.accountNumber, d.bankCode);
-      recipientCode = await createRecipient({ name: accountName, accountNumber: d.accountNumber, bankCode: d.bankCode });
+      try {
+        recipientCode = await createRecipient({ name: accountName, accountNumber: d.accountNumber, bankCode: d.bankCode });
+      } catch (e) {
+        // Paystack test keys also validate the account here and hit the same daily limit. In test
+        // mode save the beneficiary without a recipient; payouts to it are simulated (see payouts.ts).
+        if (!isPaystackTestMode()) throw e;
+        console.warn("paystack recipient failed (test mode, continuing)", (e as Error).message);
+      }
       bankName = (await listBanks()).find((b) => b.code === d.bankCode)?.name ?? d.bankCode;
     } catch (e) {
       console.warn("beneficiary save failed", (e as Error).message);
