@@ -73,3 +73,4 @@ A dated record of what was built each day of the one-week PaySplit build.
 - Fixed the Paystack key on Vercel and made pasted keys tolerant of stray spaces and quotes.
 - README, tool-choice writeup and architecture notes completed for submission.
 - Branding polish: the PaySplit logo is now the browser favicon (icon.svg + apple-icon.png), and route loading plus blocking waits (Paystack checkout, opening the salary account, running a split, BVN/NIN check, selfie verification) show a pulsing logo overlay instead of a spinner.
+- Fix: adding a beneficiary failed once Vercel had a real Paystack test key, because test keys can only resolve a few real accounts a day. In test mode a failed lookup now falls back to a sandbox name marked (TEST); live keys still require a real match.
