@@ -29,6 +29,11 @@ export function Modal({
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
+    // Close on unmount or when the route is hidden: with Cache Components, Next keeps the previous page
+    // mounted inside a hidden <Activity>, and a dialog left open there still makes the new page inert.
+    return () => {
+      if (d.open) d.close();
+    };
   }, [open]);
 
   return (

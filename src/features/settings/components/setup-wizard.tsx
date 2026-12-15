@@ -75,7 +75,7 @@ export function SetupWizard({ banks, initial }: { banks: Bank[]; initial: { empl
               </div>
             </div>
             <div className="-mx-6 mt-6 flex gap-3 border-t border-gray-100 px-6 pt-5">
-              <Button variant="outline" block onClick={() => router.push("/dashboard?demo=empty")}>Skip</Button>
+              <Button variant="outline" block onClick={() => router.push("/dashboard")}>Skip</Button>
               <Button type="submit" block loading={pending}>Next</Button>
             </div>
           </form>
