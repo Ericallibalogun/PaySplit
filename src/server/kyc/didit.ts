@@ -45,14 +45,22 @@ function sourceData(r: DbValidation): Record<string, unknown> {
   return list.find((x) => x?.source_data)?.source_data ?? {};
 }
 
-// Nigeria needs the person's name alongside the number (the registry matches on it).
-async function validate(method: IdMethod, value: string, person: Person) {
-  const r = await call<DbValidation>("/v3/database-validation/", {
-    issuing_state: "NGA",
-    ...(method === "bvn" ? { bvn: value } : { services: ["nga_national_id"], national_id: value }),
-    first_name: person.firstName,
-    last_name: person.lastName,
-  });
+// Nigeria needs the person's name alongside the number. The BVN service also requires the selfie in the
+// same request (Didit matches it against the BVN photo), so BVN is validated at the selfie step.
+async function validate(method: IdMethod, value: string, person: Person, selfie?: string) {
+  let body: FormData | Record<string, unknown>;
+  if (method === "bvn") {
+    if (!selfie) throw new Error("Didit BVN validation needs the selfie");
+    body = new FormData();
+    body.append("issuing_state", "NGA");
+    body.append("bvn", value);
+    body.append("first_name", person.firstName);
+    body.append("last_name", person.lastName);
+    body.append("selfie", imageFile(selfie), "selfie.jpg");
+  } else {
+    body = { issuing_state: "NGA", services: ["nga_national_id"], national_id: value, first_name: person.firstName, last_name: person.lastName };
+  }
+  const r = await call<DbValidation>("/v3/database-validation/", body);
   const dv = r.database_validation;
   if (dv?.status === "Declined" || dv?.match_type === "no_match") throw new KycProviderError("ID not found", 404, null);
   const src = sourceData(r);
@@ -75,12 +83,14 @@ export const diditProvider: KycProvider = {
   isSandbox: () => process.env.DIDIT_SANDBOX !== "false",
 
   async lookupId(method, value, person) {
+    // BVN can only be checked together with the selfie; the liveness step does it.
+    if (method === "bvn") return { firstName: "", lastName: "", phone: null };
     const { firstName, lastName, phone } = await validate(method, value, person);
     return { firstName, lastName, phone };
   },
 
   async verifySelfie(method, value, selfie, person) {
-    const id = await validate(method, value, person);
+    const id = await validate(method, value, person, selfie);
 
     const live = new FormData();
     live.append("user_image", imageFile(selfie), "selfie.jpg");

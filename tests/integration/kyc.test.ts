@@ -174,11 +174,15 @@ describe("kyc", () => {
         "/v3/passive-liveness/": () => [200, { liveness: { status: "Approved", score: 91 } }],
         "/v3/face-match/": () => [200, { face_match: { status: "Approved", score: 88 } }],
       });
-      expect(await startIdCheck(db, userId, "bvn", "22222222222")).toEqual({ maskedPhone: "*******78" });
+      // BVN needs the selfie, so the lookup step makes no call and the selfie step validates it.
+      expect(await startIdCheck(db, userId, "bvn", "22222222222")).toEqual({ maskedPhone: "your registered number" });
+      expect(calls).toHaveLength(0);
       expect(await completeLiveness(db, userId, "bvn", "22222222222", "aGk=")).toEqual({ status: "approved" });
-      expect(calls[0]!.body).toMatchObject({ issuing_state: "NGA", bvn: "22222222222", first_name: "Test", last_name: "User" });
-      expect(calls.map((c) => c.path)).toEqual(["/v3/database-validation/", "/v3/database-validation/", "/v3/passive-liveness/", "/v3/face-match/"]);
-      expect(calls[3]!.body).toBeInstanceOf(FormData);
+      expect(calls.map((c) => c.path)).toEqual(["/v3/database-validation/", "/v3/passive-liveness/", "/v3/face-match/"]);
+      const dbForm = calls[0]!.body as FormData;
+      expect(dbForm).toBeInstanceOf(FormData);
+      expect(Object.fromEntries([...dbForm.entries()].filter(([, v]) => typeof v === "string"))).toEqual({ issuing_state: "NGA", bvn: "22222222222", first_name: "Test", last_name: "User" });
+      expect(dbForm.get("selfie")).toBeInstanceOf(Blob);
       const check = (await db.select().from(kycChecks).where(eq(kycChecks.userId, userId))).find((c) => c.method === "liveness");
       expect(check?.result).toMatchObject({ provider: "didit", match: true, confidence: 88 });
     });
