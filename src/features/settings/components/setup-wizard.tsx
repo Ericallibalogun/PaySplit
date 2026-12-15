@@ -85,8 +85,8 @@ export function SetupWizard({ banks, initial }: { banks: Bank[]; initial: { empl
           <WalletForm
             submitLabel="Next"
             secondary={backBtn}
-            onSaved={(id) => {
-              setWallets([{ id, name: "New wallet", category: "savings", color: "#34C759", balance: 0, target: null, ruleId: null, createdAt: new Date().toISOString() }]);
+            onSaved={(id, _intent, w) => {
+              setWallets([{ id, ...w, balance: 0, ruleId: null, createdAt: new Date().toISOString() }]);
               next();
             }}
           />
@@ -97,8 +97,8 @@ export function SetupWizard({ banks, initial }: { banks: Bank[]; initial: { empl
             banks={banks}
             submitLabel="Add Beneficiary"
             secondary={backBtn}
-            onSaved={(id) => {
-              setBeneficiaries([{ id, name: "New beneficiary", nickname: null, bankCode: "", bankName: "", accountNumber: "0000000000", category: "family", narration: null, ruleId: null, nextSplitDate: null, totalSent: 0, createdAt: new Date().toISOString() }]);
+            onSaved={(id, _intent, b) => {
+              setBeneficiaries([{ id, ...b, nickname: null, bankName: banks.find((x) => x.code === b.bankCode)?.name ?? b.bankCode, ruleId: null, nextSplitDate: null, totalSent: 0, createdAt: new Date().toISOString() }]);
               next();
             }}
           />

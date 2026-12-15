@@ -18,7 +18,7 @@ export function BeneficiaryForm({
 }: {
   banks: Bank[];
   beneficiary?: Beneficiary;
-  onSaved: (id: string, intent: "save" | "rule") => void;
+  onSaved: (id: string, intent: "save" | "rule", saved: { name: string; bankCode: string; accountNumber: string; category: BeneficiaryCategory; narration: string | null }) => void;
   secondary?: React.ReactNode;
   submitLabel?: string;
   /** Figma create modals: "Save" + "Create Rule" (saves, then opens the rule form). */
@@ -65,7 +65,7 @@ export function BeneficiaryForm({
         const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "rule" ? "rule" : "save";
         start(async () => {
           const r = await saveBeneficiary({ id: beneficiary?.id, bankCode, accountNumber, accountName, category, narration: narration || undefined });
-          if (r.status === "success") onSaved(r.data!.id, intent);
+          if (r.status === "success") onSaved(r.data!.id, intent, { name: accountName, bankCode, accountNumber, category, narration: narration || null });
           else if (r.status === "error") setErrors(r.fieldErrors ?? {});
         });
       }}

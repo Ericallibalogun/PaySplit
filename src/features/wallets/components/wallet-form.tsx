@@ -15,7 +15,7 @@ export function WalletForm({
   submitLabel = "Create wallet",
 }: {
   wallet?: Wallet;
-  onSaved: (id: string, intent: "save" | "rule") => void;
+  onSaved: (id: string, intent: "save" | "rule", saved: { name: string; category: WalletCategory; color: string; target: number | null }) => void;
   secondary?: React.ReactNode;
   submitLabel?: string;
   /** Figma create modals: "Save" + "Create Rule" (saves, then opens the rule form). */
@@ -38,7 +38,7 @@ export function WalletForm({
         const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "rule" ? "rule" : "save";
         start(async () => {
           const r = await saveWallet({ id: wallet?.id, name, category, color, noTarget, target: noTarget ? null : target });
-          if (r.status === "success") onSaved(r.data!.id, intent);
+          if (r.status === "success") onSaved(r.data!.id, intent, { name, category, color, target: noTarget ? null : target });
           else if (r.status === "error") {
             setErrors(r.fieldErrors ?? {});
             setFormError(r.message);
